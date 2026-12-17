@@ -2,19 +2,22 @@
  * Main-window panel: the items saved as equipped, and the stat weights used to compare.
  */
 import { useState } from "react";
-import { DEFAULT_WEIGHTS, statKey, type Weights } from "./core/compare";
+import type { Assessment } from "./core/assess";
+import { DEFAULT_WEIGHTS, HARDCORE_WEIGHTS, statKey, type Weights } from "./core/compare";
 import type { ParsedItem } from "./core/types";
-import { saveWeights, type Equipped } from "./equipped";
 import { PaperDoll } from "./PaperDoll";
+import { saveWeights, type Equipped } from "./store";
 
 export function EquippedPanel({
   equipped,
   weights,
   candidate,
+  assessments,
 }: {
   equipped: Equipped;
   weights: Weights;
   candidate?: ParsedItem;
+  assessments?: Assessment[];
 }) {
   const [newStat, setNewStat] = useState("");
 
@@ -29,7 +32,7 @@ export function EquippedPanel({
     <section className="panel">
       <h3>Your equipped gear</h3>
       <p className="muted small">In game, hover each item you're wearing and press Ctrl+Shift+D. Rings keep your last two. Hover a slot to see its mods. The slot of the item you are looking at glows green if it is an upgrade, red if not.</p>
-      <PaperDoll equipped={equipped} weights={weights} candidate={candidate} />
+      <PaperDoll equipped={equipped} candidate={candidate} assessments={assessments} />
 
       <h3>Stat weights</h3>
       <p className="muted small">
@@ -73,7 +76,8 @@ export function EquippedPanel({
         >
           Add stat
         </button>
-        <button onClick={() => saveWeights(DEFAULT_WEIGHTS)}>Reset to defaults</button>
+        <button onClick={() => saveWeights({ ...HARDCORE_WEIGHTS })}>Hardcore preset</button>
+        <button onClick={() => saveWeights({ ...DEFAULT_WEIGHTS })}>Balanced preset</button>
       </div>
     </section>
   );

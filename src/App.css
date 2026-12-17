@@ -102,3 +102,32 @@ button:disabled { opacity: 0.5; }
 .slot.similar { border: 2px solid #d9b36c; }
 .slot.similar .slot-score { color: #d9b36c; }
 .slot.target { border: 2px dashed #d9b36c; }
+
+/* Tabs, profiles, planner */
+.top { flex-wrap: wrap; }
+.profile-bar { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+select { background: #26231c; color: inherit; border: 1px solid #3a352b; border-radius: 4px; padding: 3px 6px; }
+.tabs { display: flex; gap: 4px; margin: 4px 0 12px; border-bottom: 1px solid #3a352b; }
+.tabs button { border: none; border-radius: 6px 6px 0 0; background: transparent; padding: 6px 14px; color: #9a958a; }
+.tabs button.active { background: #26231c; color: #d9b36c; }
+.danger { color: #ff7a5c; font-weight: 600; margin: 4px 0; }
+.row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.planner input { width: 64px; }
+.resbar { position: relative; display: inline-block; width: 170px; height: 18px; background: #26231c; border-radius: 3px; }
+.resbar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+.resbar.ok .fill { background: #4f7a3a; }
+.resbar.close .fill { background: #8a6d2c; }
+.resbar.low .fill { background: #8a3a2c; }
+.resbar .label { position: relative; padding-left: 6px; font-size: 12px; line-height: 18px; }
+.el-fire { color: #e07a4f; } .el-cold { color: #7fb2e5; } .el-lightning { color: #e5d45f; } .el-chaos { color: #b27fd6; }
+.campaign { columns: 2; column-gap: 24px; }
+.act { break-inside: avoid; margin-bottom: 12px; }
+.act h4 { margin: 6px 0 4px; color: #d9b36c; }
+.reward { padding: 2px 0; font-size: 13px; }
+.reward .choice { margin-left: 10px; }
+.tag { margin-left: 6px; font-size: 10px; padding: 0 5px; border: 1px solid #8a6d2c; border-radius: 3px; color: #d9b36c; }
+button.link { border: none; background: none; color: #9a958a; text-decoration: underline; padding: 0 6px; }
+a { color: #d9b36c; }
+.verdict.risky { color: #ff9a4c; }
+.slot.risky { border: 2px solid #ff9a4c; box-shadow: 0 0 12px #ff9a4c66; }
+.slot.risky .slot-score { color: #ff9a4c; }

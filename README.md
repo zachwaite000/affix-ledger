@@ -68,8 +68,11 @@ src/EvaluationView.tsx   The results display, shared by both windows.
 src/ComparisonView.tsx   Better / worse than your equipped item.
 src/EquippedPanel.tsx    Saved gear and stat weights (main window).
 src/PaperDoll.tsx   The equipment screen, in both windows.
-src/equipped.ts     Saving gear and weights in localStorage.
 src/core/compare.ts Stat totals, differences and the weighted score.
+src/core/planner.ts Resistance/attribute totals, caps, swap warnings.
+src/core/campaign.ts Campaign rewards and resistance penalties (1.0).
+src/core/assess.ts  Puts comparison and planner together for one item.
+src/store.ts        Build profiles in localStorage.
 scripts/build-data.mjs   Downloads and slims the RePoE data.
 src-tauri/          The Rust shell that turns the page into a Windows app.
 ```
@@ -121,6 +124,30 @@ The pieces, all in `src-tauri/src/lib.rs` and `src/Overlay.tsx`:
 5. **Events.** Rust calls `emit_to("overlay", "item-copied", text)`; the popup's React code
    subscribes with `listen("item-copied", ...)`. Events are Tauri's message channel from Rust
    to the web page.
+
+## Build profiles
+
+Each build (character) has its own saved gear, stat weights, planner numbers and campaign
+progress. Switch, add, rename or delete builds at the top right. Everything lives in one
+`localStorage` entry (`src/store.ts`); the first time you run this version, the gear and
+weights from the older single-build version are moved into a build called "My character".
+
+## Resistance planner and campaign rewards
+
+The *Planner* tab adds up, for each resistance: your saved gear, the permanent campaign
+rewards you have ticked, what you enter for passives and other sources, and the elemental
+penalty for where you are playing (Act 2 -10% up to -60% in maps; chaos has none). Bars turn
+green at the cap, amber within 10%, red below. Attributes work the same way, against what your
+gems need.
+
+The campaign list (`src/core/campaign.ts`) is for version 1.0, from third-party guides.
+Rewards found in only one guide are marked "check in game".
+
+The comparison uses this too (`compareWithCaps` in `src/core/planner.ts`): instead of raw
+resistance, it scores the change in *effective* resistance, the part up to the cap. Losing
+fire resistance you have to spare costs nothing; losing it below the cap costs a lot. If a swap
+would leave a resistance under the cap, or attributes below what you need, the popup says
+"Better stats, but risky" and lists why, and the slot glows orange.
 
 ## The equipment screen
 

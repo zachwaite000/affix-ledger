@@ -5,10 +5,11 @@
  * (grid-area: helmet, weapon, ...), and the grid template in App.css draws the arrangement,
  * so moving a slot means editing one line of CSS, not the markup.
  */
-import { compareItems, slotFor, type Comparison, type Weights } from "./core/compare";
+import type { Assessment } from "./core/assess";
+import { slotFor, type Comparison } from "./core/compare";
 import { parseItem } from "./core/parseItem";
 import type { ParsedItem } from "./core/types";
-import { clearSlot, type Equipped } from "./equipped";
+import { clearSlot, type Equipped } from "./store";
 
 interface SlotDef {
   /** CSS grid area name. */
@@ -37,14 +38,14 @@ const SLOTS: SlotDef[] = [
 
 export function PaperDoll({
   equipped,
-  weights,
   candidate,
+  assessments = [],
   compact = false,
 }: {
   equipped: Equipped;
-  weights: Weights;
   /** The item being looked at: its slot lights up green (better) or red (worse). */
   candidate?: ParsedItem;
+  assessments?: Assessment[];
   compact?: boolean;
 }) {
   return (
@@ -52,7 +53,9 @@ export function PaperDoll({
       {SLOTS.map((def) => {
         const text = equipped[def.slot]?.[def.index];
         const item = text ? parseItem(text) : undefined;
-        const verdict = candidate && item && sameSlot(candidate, def) ? compareItems(candidate, item, weights) : undefined;
+        const found = assessments.find((a) => a.slot === def.slot && a.index === def.index && !a.same);
+        const verdict = found?.comparison;
+        const risky = !!found?.warnings.length && verdict?.verdict !== "worse";
         const emptyTarget = candidate && !item && sameSlot(candidate, def);
         return (
           <Slot
@@ -60,6 +63,7 @@ export function PaperDoll({
             def={def}
             item={item}
             comparison={verdict}
+            risky={risky}
             target={emptyTarget}
             compact={compact}
           />
@@ -73,16 +77,18 @@ function Slot({
   def,
   item,
   comparison,
+  risky,
   target,
   compact,
 }: {
   def: SlotDef;
   item?: ParsedItem;
   comparison?: Comparison;
+  risky?: boolean;
   target?: boolean;
   compact: boolean;
 }) {
-  const state = comparison?.verdict ?? (target ? "target" : "");
+  const state = risky ? "risky" : (comparison?.verdict ?? (target ? "target" : ""));
   const rarity = item?.rarity.toLowerCase() ?? "empty";
   // The browser shows "title" as a tooltip on hover: a cheap way to show every mod.
   const tooltip = item

@@ -83,6 +83,9 @@ export const DEFAULT_WEIGHTS: Weights = {
 /** How far apart (in score) two items must be before one is called better. */
 const SIMILAR_WITHIN = 5;
 
+export const verdictFor = (score: number): Comparison["verdict"] =>
+  score > SIMILAR_WITHIN ? "better" : score < -SIMILAR_WITHIN ? "worse" : "similar";
+
 export function compareItems(next: ParsedItem, current: ParsedItem, weights: Weights): Comparison {
   const a = itemStats(next);
   const b = itemStats(current);
@@ -99,8 +102,7 @@ export function compareItems(next: ParsedItem, current: ParsedItem, weights: Wei
   // Weighted stats first (largest effect first), then unweighted ones.
   diffs.sort((x, y) => Math.abs(y.score) - Math.abs(x.score) || Math.abs(y.delta) - Math.abs(x.delta));
   const score = round(diffs.reduce((s, d) => s + d.score, 0));
-  const verdict = score > SIMILAR_WITHIN ? "better" : score < -SIMILAR_WITHIN ? "worse" : "similar";
-  return { diffs, score, verdict };
+  return { diffs, score, verdict: verdictFor(score) };
 }
 
 const round = (x: number) => Math.round(x * 10) / 10;
@@ -123,3 +125,22 @@ export function slotFor(itemClass: string | undefined): string | undefined {
   if (/charm|flask|jewel|gem|currency|map|tablet|waystone|relic/.test(c)) return undefined;
   return "Weapon";
 }
+
+/**
+ * Hardcore leaning: survival first. Resistances are worth more (the planner already ignores
+ * any resistance above the cap), chaos resistance as much as elemental, and stun threshold counts.
+ */
+export const HARDCORE_WEIGHTS: Weights = {
+  ...DEFAULT_WEIGHTS,
+  [statKey("+#% to Fire Resistance")]: 2,
+  [statKey("+#% to Cold Resistance")]: 2,
+  [statKey("+#% to Lightning Resistance")]: 2,
+  [statKey("+#% to all Elemental Resistances")]: 6,
+  [statKey("+#% to Chaos Resistance")]: 2,
+  [statKey("+# to maximum Energy Shield")]: 0.8,
+  [statKey("+# to Stun Threshold")]: 0.1,
+  [statKey("#% increased Movement Speed")]: 3,
+  [statKey("+# to Armour")]: 0.15,
+  [statKey("+# to Evasion Rating")]: 0.15,
+  [statKey("#% increased Rarity of Items found")]: 0.3,
+};

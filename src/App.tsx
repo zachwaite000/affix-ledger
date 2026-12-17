@@ -1,18 +1,25 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useState } from "react";
+import { assess } from "./core/assess";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
 import { ComparisonView } from "./ComparisonView";
 import { EquippedPanel } from "./EquippedPanel";
-import { useStored } from "./equipped";
 import { EvaluationView } from "./EvaluationView";
+import { PlannerPanel } from "./PlannerPanel";
+import { ProfileBar } from "./ProfileBar";
+import { useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
+const TABS = ["Evaluate", "Gear", "Planner"] as const;
+type Tab = (typeof TABS)[number];
+
 export default function App() {
   const { data, error } = useGameData();
+  const { profile, profiles } = useStore();
   const [text, setText] = useState("");
-  const { equipped, weights } = useStored();
+  const [tab, setTab] = useState<Tab>("Evaluate");
 
   // In the desktop app, items captured with the hotkeys also show up here.
   useEffect(() => {
@@ -30,6 +37,8 @@ export default function App() {
     }
   }, [data, text]);
 
+  const assessments = useMemo(() => (result.ev ? assess(result.ev.item, profile) : []), [result.ev, profile]);
+
   return (
     <main className="app">
       <header className="top">
@@ -37,27 +46,43 @@ export default function App() {
         <span className="muted">
           {data ? `Game data from ${new Date(data.generatedAt).toLocaleDateString()}` : "Loading game data…"}
         </span>
+        <ProfileBar profile={profile} profiles={profiles} />
       </header>
-
       {error && <p className="warn">{error}</p>}
 
-      <textarea
-        className="paste"
-        placeholder="In game, hover an item and press Ctrl+D for a popup. Or copy it with Ctrl+Alt+C and paste it here."
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        spellCheck={false}
-      />
+      <nav className="tabs">
+        {TABS.map((t) => (
+          <button key={t} className={t === tab ? "active" : ""} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </nav>
 
-      {result.error && <p className="warn">{result.error}</p>}
-      {result.ev && <ComparisonView item={result.ev.item} equipped={equipped} weights={weights} />}
-      {result.ev && <EvaluationView ev={result.ev} />}
+      {tab === "Evaluate" && (
+        <>
+          <textarea
+            className="paste"
+            placeholder="In game, hover an item and press Ctrl+D for a popup. Or copy it with Ctrl+Alt+C and paste it here."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+          />
+          {result.error && <p className="warn">{result.error}</p>}
+          {result.ev && <ComparisonView item={result.ev.item} assessments={assessments} />}
+          {result.ev && <EvaluationView ev={result.ev} />}
+        </>
+      )}
+      {tab === "Gear" && (
+        <EquippedPanel
+          equipped={profile.equipped}
+          weights={profile.weights}
+          candidate={result.ev?.item}
+          assessments={assessments}
+        />
+      )}
+      {tab === "Planner" && <PlannerPanel profile={profile} />}
 
-      <EquippedPanel equipped={equipped} weights={weights} candidate={result.ev?.item} />
-
-      <footer className="muted small">
-        Personal tool. Not affiliated with or endorsed by Grinding Gear Games.
-      </footer>
+      <footer className="muted small">Personal tool. Not affiliated with or endorsed by Grinding Gear Games.</footer>
     </main>
   );
 }

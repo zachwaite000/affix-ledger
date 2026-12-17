@@ -7,8 +7,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useState } from "react";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
+import { assess } from "./core/assess";
 import { ComparisonView } from "./ComparisonView";
-import { equipItem, useStored } from "./equipped";
+import { equipItem, useStore } from "./store";
 import { EvaluationView } from "./EvaluationView";
 import { PaperDoll } from "./PaperDoll";
 import { useGameData } from "./useGameData";
@@ -16,7 +17,7 @@ import "./App.css";
 
 export default function Overlay() {
   const { data, error } = useGameData();
-  const { equipped, weights } = useStored();
+  const { profile } = useStore();
   const [text, setText] = useState<string | null>(null);
   /** Set when the last hotkey was Ctrl+Shift+D: which slot the item was saved to. */
   const [savedSlot, setSavedSlot] = useState<string | null>(null);
@@ -54,17 +55,31 @@ export default function Overlay() {
     }
   }, [data, text]);
 
+  const assessments = useMemo(
+    () => (result.ev && !savedSlot ? assess(result.ev.item, profile) : []),
+    [result.ev, savedSlot, profile],
+  );
+
   return (
     <main className="overlay" data-tauri-drag-region>
       {error && <p className="warn">{error}</p>}
       {result.error && <p className="warn">{result.error}</p>}
       {savedSlot && (
         <p className="saved">
-          {savedSlot === "none" ? "That isn't equipment, so nothing was saved." : `Saved as your equipped ${savedSlot.toLowerCase()}.`}
+          {savedSlot === "none"
+            ? "That isn't equipment, so nothing was saved."
+            : `Saved as ${profile.name}'s equipped ${savedSlot.toLowerCase()}.`}
         </p>
       )}
-      {result.ev && <PaperDoll equipped={equipped} weights={weights} candidate={savedSlot ? undefined : result.ev.item} compact />}
-      {result.ev && !savedSlot && <ComparisonView item={result.ev.item} equipped={equipped} weights={weights} />}
+      {result.ev && (
+        <PaperDoll
+          equipped={profile.equipped}
+          candidate={savedSlot ? undefined : result.ev.item}
+          assessments={assessments}
+          compact
+        />
+      )}
+      {result.ev && !savedSlot && <ComparisonView item={result.ev.item} assessments={assessments} />}
       {result.ev ? <EvaluationView ev={result.ev} compact /> : <p className="muted">Waiting for an item…</p>}
       <p className="muted small hint">Esc to close</p>
     </main>
