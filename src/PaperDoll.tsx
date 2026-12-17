@@ -1,0 +1,122 @@
+/**
+ * An equipment screen: your saved gear laid out by body slot, like a character sheet.
+ *
+ * The layout is a CSS grid with named areas. Each slot says which area it occupies
+ * (grid-area: helmet, weapon, ...), and the grid template in App.css draws the arrangement,
+ * so moving a slot means editing one line of CSS, not the markup.
+ */
+import { compareItems, slotFor, type Comparison, type Weights } from "./core/compare";
+import { parseItem } from "./core/parseItem";
+import type { ParsedItem } from "./core/types";
+import { clearSlot, type Equipped } from "./equipped";
+
+interface SlotDef {
+  /** CSS grid area name. */
+  area: string;
+  /** Slot name as used in the equipped store. */
+  slot: string;
+  /** Which of the saved items (rings have two). */
+  index: number;
+  label: string;
+  /** A simple original glyph for an empty slot. */
+  glyph: string;
+}
+
+const SLOTS: SlotDef[] = [
+  { area: "weapon", slot: "Weapon", index: 0, label: "Weapon", glyph: "╱" },
+  { area: "helmet", slot: "Helmet", index: 0, label: "Helmet", glyph: "◓" },
+  { area: "amulet", slot: "Amulet", index: 0, label: "Amulet", glyph: "◈" },
+  { area: "offhand", slot: "Off Hand", index: 0, label: "Off hand", glyph: "◆" },
+  { area: "ring1", slot: "Ring", index: 0, label: "Ring", glyph: "○" },
+  { area: "body", slot: "Body Armour", index: 0, label: "Body armour", glyph: "▣" },
+  { area: "ring2", slot: "Ring", index: 1, label: "Ring", glyph: "○" },
+  { area: "gloves", slot: "Gloves", index: 0, label: "Gloves", glyph: "◧" },
+  { area: "belt", slot: "Belt", index: 0, label: "Belt", glyph: "▬" },
+  { area: "boots", slot: "Boots", index: 0, label: "Boots", glyph: "◣" },
+];
+
+export function PaperDoll({
+  equipped,
+  weights,
+  candidate,
+  compact = false,
+}: {
+  equipped: Equipped;
+  weights: Weights;
+  /** The item being looked at: its slot lights up green (better) or red (worse). */
+  candidate?: ParsedItem;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`doll ${compact ? "compact" : ""}`}>
+      {SLOTS.map((def) => {
+        const text = equipped[def.slot]?.[def.index];
+        const item = text ? parseItem(text) : undefined;
+        const verdict = candidate && item && sameSlot(candidate, def) ? compareItems(candidate, item, weights) : undefined;
+        const emptyTarget = candidate && !item && sameSlot(candidate, def);
+        return (
+          <Slot
+            key={def.area}
+            def={def}
+            item={item}
+            comparison={verdict}
+            target={emptyTarget}
+            compact={compact}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function Slot({
+  def,
+  item,
+  comparison,
+  target,
+  compact,
+}: {
+  def: SlotDef;
+  item?: ParsedItem;
+  comparison?: Comparison;
+  target?: boolean;
+  compact: boolean;
+}) {
+  const state = comparison?.verdict ?? (target ? "target" : "");
+  const rarity = item?.rarity.toLowerCase() ?? "empty";
+  // The browser shows "title" as a tooltip on hover: a cheap way to show every mod.
+  const tooltip = item
+    ? [item.name, item.baseLine, "", ...[...item.implicits, ...item.explicits].flatMap((m) => m.lines.map((l) => l.text))]
+        .filter((x) => x !== undefined)
+        .join("\n")
+    : `${def.label}: not saved. Hover yours in game and press Ctrl+Shift+D.`;
+
+  return (
+    <div className={`slot rarity-${rarity} ${state}`} style={{ gridArea: def.area }} title={tooltip}>
+      <span className="slot-label">{def.label}</span>
+      {item ? (
+        <>
+          <span className="slot-name">{item.name ?? item.baseLine}</span>
+          {!compact && item.name && <span className="slot-base">{item.baseLine}</span>}
+        </>
+      ) : (
+        <span className="slot-glyph">{def.glyph}</span>
+      )}
+      {comparison && (
+        <span className="slot-score">
+          {comparison.score > 0 ? "+" : ""}
+          {comparison.score}
+        </span>
+      )}
+      {!compact && item && (
+        <button className="slot-clear" title="Forget this item" onClick={() => clearSlot(def.slot, def.index)}>
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+function sameSlot(candidate: ParsedItem, def: SlotDef): boolean {
+  return slotFor(candidate.itemClass) === def.slot;
+}

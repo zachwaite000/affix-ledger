@@ -67,6 +67,7 @@ src/Overlay.tsx     The hotkey popup.
 src/EvaluationView.tsx   The results display, shared by both windows.
 src/ComparisonView.tsx   Better / worse than your equipped item.
 src/EquippedPanel.tsx    Saved gear and stat weights (main window).
+src/PaperDoll.tsx   The equipment screen, in both windows.
 src/equipped.ts     Saving gear and weights in localStorage.
 src/core/compare.ts Stat totals, differences and the weighted score.
 scripts/build-data.mjs   Downloads and slims the RePoE data.
@@ -120,6 +121,16 @@ The pieces, all in `src-tauri/src/lib.rs` and `src/Overlay.tsx`:
 5. **Events.** Rust calls `emit_to("overlay", "item-copied", text)`; the popup's React code
    subscribes with `listen("item-copied", ...)`. Events are Tauri's message channel from Rust
    to the web page.
+
+## The equipment screen
+
+`src/PaperDoll.tsx` draws your saved gear laid out by body slot. It is a CSS grid with *named
+areas*: the `grid-template-areas` rule in `App.css` is a little text map of the layout
+(`"weapon ring1 body ring2 offhand"`), and each slot box declares which area it fills. Changing
+the arrangement means editing that map, not the React code. The slot the item you are looking
+at would go into gets a CSS class (`better`, `worse`, `similar`) that sets a coloured border
+and glow, and shows the score. Hovering a slot shows its mods in a tooltip. The popup shows a
+smaller version of the same component (`compact`).
 
 ## How "better" is decided
 

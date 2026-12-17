@@ -3,12 +3,19 @@
  */
 import { useState } from "react";
 import { DEFAULT_WEIGHTS, statKey, type Weights } from "./core/compare";
-import { parseItem } from "./core/parseItem";
-import { clearSlot, saveWeights, type Equipped } from "./equipped";
+import type { ParsedItem } from "./core/types";
+import { saveWeights, type Equipped } from "./equipped";
+import { PaperDoll } from "./PaperDoll";
 
-const SLOT_ORDER = ["Weapon", "Off Hand", "Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring"];
-
-export function EquippedPanel({ equipped, weights }: { equipped: Equipped; weights: Weights }) {
+export function EquippedPanel({
+  equipped,
+  weights,
+  candidate,
+}: {
+  equipped: Equipped;
+  weights: Weights;
+  candidate?: ParsedItem;
+}) {
   const [newStat, setNewStat] = useState("");
 
   const setWeight = (key: string, value: number) => saveWeights({ ...weights, [key]: value });
@@ -21,30 +28,8 @@ export function EquippedPanel({ equipped, weights }: { equipped: Equipped; weigh
   return (
     <section className="panel">
       <h3>Your equipped gear</h3>
-      <p className="muted small">In game, hover each item you're wearing and press Ctrl+Shift+D. Rings keep your last two.</p>
-      <table className="affixes">
-        <tbody>
-          {SLOT_ORDER.map((slot) => {
-            const items = equipped[slot] ?? [];
-            return (
-              <tr key={slot}>
-                <td>{slot}</td>
-                <td>
-                  {items.length === 0 ? (
-                    <span className="muted">not saved</span>
-                  ) : (
-                    items.map((t, i) => {
-                      const it = parseItem(t);
-                      return <div key={i}>{[it.name, it.baseLine].filter(Boolean).join(", ")}</div>;
-                    })
-                  )}
-                </td>
-                <td>{items.length > 0 && <button onClick={() => clearSlot(slot)}>Clear</button>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <p className="muted small">In game, hover each item you're wearing and press Ctrl+Shift+D. Rings keep your last two. Hover a slot to see its mods. The slot of the item you are looking at glows green if it is an upgrade, red if not.</p>
+      <PaperDoll equipped={equipped} weights={weights} candidate={candidate} />
 
       <h3>Stat weights</h3>
       <p className="muted small">

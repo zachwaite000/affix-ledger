@@ -59,3 +59,46 @@ td.down { color: #e0745a; text-align: right; }
 .add-weight input { flex: 1; }
 button, input { background: #26231c; color: inherit; border: 1px solid #3a352b; border-radius: 4px; padding: 3px 8px; }
 button:disabled { opacity: 0.5; }
+
+/* Equipment screen: a grid with named areas. Edit grid-template-areas to rearrange. */
+.doll {
+  display: grid; gap: 8px; margin: 8px 0 4px; max-width: 620px;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: 90px 90px 120px 80px;
+  grid-template-areas:
+    ".      .      helmet amulet ."
+    "weapon ring1  body   ring2  offhand"
+    "weapon .      body   .      offhand"
+    "gloves .      belt   .      boots";
+  padding: 14px; border: 1px solid #3a352b; border-radius: 8px;
+  background: radial-gradient(ellipse at center, #221e16 0%, #12100c 75%);
+}
+.doll.compact { max-width: none; gap: 5px; padding: 8px; grid-template-rows: 54px 54px 64px 48px; margin-bottom: 8px; }
+.slot {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 4px; border-radius: 6px; overflow: hidden;
+  background: #0e0d0a; border: 1px solid #3a352b; cursor: default;
+}
+.slot-label { position: absolute; top: 3px; left: 6px; font-size: 10px; color: #7d786d; text-transform: uppercase; letter-spacing: .04em; }
+.slot-name { font-size: 12px; font-weight: 600; line-height: 1.2; margin-top: 8px; }
+.slot-base { font-size: 11px; color: #9a958a; }
+.slot-glyph { font-size: 22px; color: #3f3a30; margin-top: 6px; }
+.compact .slot-glyph { font-size: 16px; }
+.compact .slot-name { font-size: 11px; }
+.compact .slot-label { font-size: 9px; }
+.slot-score { position: absolute; bottom: 3px; right: 6px; font-size: 11px; font-weight: 600; }
+.slot-clear { position: absolute; top: 1px; right: 2px; padding: 0 5px; font-size: 12px; border: none; background: transparent; color: #7d786d; cursor: pointer; }
+.slot-clear:hover { color: #e0745a; }
+/* Item colours by rarity: original muted tones. */
+.slot.rarity-magic .slot-name { color: #8fa8e8; }
+.slot.rarity-rare .slot-name { color: #e8d27a; }
+.slot.rarity-unique .slot-name { color: #d08a4c; }
+.slot.rarity-rare, .slot.rarity-magic, .slot.rarity-unique, .slot.rarity-normal { border-color: #5a4d33; }
+/* The slot the looked-at item would go in. */
+.slot.better { border: 2px solid #8fc46a; box-shadow: 0 0 12px #8fc46a66; }
+.slot.better .slot-score { color: #8fc46a; }
+.slot.worse { border: 2px solid #e0745a; box-shadow: 0 0 12px #e0745a55; }
+.slot.worse .slot-score { color: #e0745a; }
+.slot.similar { border: 2px solid #d9b36c; }
+.slot.similar .slot-score { color: #d9b36c; }
+.slot.target { border: 2px dashed #d9b36c; }

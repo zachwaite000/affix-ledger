@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useMemo, useState } from "react";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
 import { ComparisonView } from "./ComparisonView";
@@ -12,6 +13,13 @@ export default function App() {
   const { data, error } = useGameData();
   const [text, setText] = useState("");
   const { equipped, weights } = useStored();
+
+  // In the desktop app, items captured with the hotkeys also show up here.
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    const unlisten = listen<string>("item-copied", (e) => setText(e.payload));
+    return () => void unlisten.then((f) => f());
+  }, []);
 
   const result = useMemo((): { ev?: Evaluation; error?: string } => {
     if (!data || !text.trim()) return {};
@@ -45,7 +53,7 @@ export default function App() {
       {result.ev && <ComparisonView item={result.ev.item} equipped={equipped} weights={weights} />}
       {result.ev && <EvaluationView ev={result.ev} />}
 
-      <EquippedPanel equipped={equipped} weights={weights} />
+      <EquippedPanel equipped={equipped} weights={weights} candidate={result.ev?.item} />
 
       <footer className="muted small">
         Personal tool. Not affiliated with or endorsed by Grinding Gear Games.

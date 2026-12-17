@@ -10,6 +10,7 @@ import { parseItem } from "./core/parseItem";
 import { ComparisonView } from "./ComparisonView";
 import { equipItem, useStored } from "./equipped";
 import { EvaluationView } from "./EvaluationView";
+import { PaperDoll } from "./PaperDoll";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
@@ -62,6 +63,7 @@ export default function Overlay() {
           {savedSlot === "none" ? "That isn't equipment, so nothing was saved." : `Saved as your equipped ${savedSlot.toLowerCase()}.`}
         </p>
       )}
+      {result.ev && <PaperDoll equipped={equipped} weights={weights} candidate={savedSlot ? undefined : result.ev.item} compact />}
       {result.ev && !savedSlot && <ComparisonView item={result.ev.item} equipped={equipped} weights={weights} />}
       {result.ev ? <EvaluationView ev={result.ev} compact /> : <p className="muted">Waiting for an item…</p>}
       <p className="muted small hint">Esc to close</p>

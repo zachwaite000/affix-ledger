@@ -49,9 +49,11 @@ export function equipItem(text: string): string | undefined {
   return slot;
 }
 
-export function clearSlot(slot: string) {
+/** Forgets one saved item (index picks which ring), or the whole slot when no index is given. */
+export function clearSlot(slot: string, index?: number) {
   const all = loadEquipped();
-  delete all[slot];
+  if (index === undefined) delete all[slot];
+  else all[slot] = (all[slot] ?? []).filter((_, i) => i !== index);
   write(EQUIPPED_KEY, all);
 }
 
