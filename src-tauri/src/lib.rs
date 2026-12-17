@@ -1,7 +1,124 @@
+//! The native side of Affix Ledger.
+//!
+//! Almost all of the app is TypeScript running in the window. This Rust part does only what a
+//! web page cannot: listen for a key press anywhere in Windows, press Ctrl+Alt+C on your behalf,
+//! read the clipboard, and show a small always-on-top popup near the mouse.
+//!
+//! One key press = one action, as GGG's tool policy asks: nothing here runs on a timer, and the
+//! clipboard is only read in the half second after you press the hotkey.
+
+use std::{thread, time::Duration};
+
+use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// The hotkey. Ctrl+D is free in PoE2's default bindings and matches other price-check tools.
+fn hotkey() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL), Code::KeyD)
+}
+
+/// Item text from the game always starts with this line.
+const ITEM_PREFIX: &str = "Item Class:";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() == ShortcutState::Pressed && *shortcut == hotkey() {
+                        // Work off the hotkey thread so Windows isn't kept waiting.
+                        let app = app.clone();
+                        thread::spawn(move || capture_and_show(&app));
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            app.global_shortcut().register(hotkey())?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// The whole hotkey action: copy the hovered item, read it, put the clipboard back, show the popup.
+fn capture_and_show(app: &AppHandle) {
+    let clipboard = app.clipboard();
+
+    // 1. Remember what was on the clipboard, then clear it, so we can tell when the game has
+    //    written the item (and so we don't mistake an old copy for the hovered item).
+    let previous = clipboard.read_text().ok();
+    let _ = clipboard.write_text(String::new());
+
+    // 2. Ask the game to copy the item under the mouse, with the advanced (tier) details.
+    if let Err(e) = press_advanced_copy() {
+        eprintln!("could not send Ctrl+Alt+C: {e}");
+        return;
+    }
+
+    // 3. Wait up to ~600 ms for the game to fill the clipboard.
+    let mut item_text = None;
+    for _ in 0..30 {
+        thread::sleep(Duration::from_millis(20));
+        if let Ok(text) = clipboard.read_text() {
+            if text.starts_with(ITEM_PREFIX) {
+                item_text = Some(text);
+                break;
+            }
+        }
+    }
+
+    // 4. Put back whatever you had copied before.
+    if let Some(prev) = previous {
+        let _ = clipboard.write_text(prev);
+    }
+
+    // 5. Nothing under the mouse (or the game isn't in front): do nothing.
+    let Some(text) = item_text else { return };
+
+    // 6. Hand the text to the popup window and show it beside the mouse.
+    if let Some(popup) = app.get_webview_window("overlay") {
+        let _ = app.emit_to("overlay", "item-copied", text);
+        if let Ok(cursor) = app.cursor_position() {
+            let size = popup.outer_size().unwrap_or_default();
+            let (mut x, mut y) = (cursor.x as i32 + 24, cursor.y as i32 - 40);
+            // Keep the popup on the screen the mouse is on.
+            if let Ok(Some(monitor)) = app.monitor_from_point(cursor.x, cursor.y) {
+                let (mx, my) = (monitor.position().x, monitor.position().y);
+                let (mw, mh) = (monitor.size().width as i32, monitor.size().height as i32);
+                if x + size.width as i32 > mx + mw {
+                    x = cursor.x as i32 - size.width as i32 - 24; // flip to the left of the mouse
+                }
+                x = x.clamp(mx, (mx + mw - size.width as i32).max(mx));
+                y = y.clamp(my, (my + mh - size.height as i32).max(my));
+            }
+            let _ = popup.set_position(PhysicalPosition::new(x, y));
+        }
+        let _ = popup.show();
+        let _ = popup.set_focus();
+    }
+}
+
+/// Presses Ctrl+Alt+C. You may still be holding Ctrl from the hotkey; pressing it again is
+/// harmless. We release every key we pressed, so nothing is left stuck down.
+fn press_advanced_copy() -> Result<(), String> {
+    let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
+    // Give your finger a moment to leave D, or the game may see Ctrl+Alt+D+C.
+    thread::sleep(Duration::from_millis(30));
+    let keys = |enigo: &mut Enigo| -> Result<(), enigo::InputError> {
+        enigo.key(Key::Control, Direction::Press)?;
+        enigo.key(Key::Alt, Direction::Press)?;
+        enigo.key(Key::Unicode('c'), Direction::Click)?;
+        Ok(())
+    };
+    let result = keys(&mut enigo);
+    // Always release, even if a press failed halfway.
+    let _ = enigo.key(Key::Alt, Direction::Release);
+    let _ = enigo.key(Key::Control, Direction::Release);
+    result.map_err(|e| e.to_string())
 }

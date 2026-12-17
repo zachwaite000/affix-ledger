@@ -30,9 +30,14 @@ which is handy for quick UI work. `npm run tauri build` makes an installer under
 
 ### Using it
 
-1. In game, hover an item and press **Ctrl+Alt+C** (the advanced copy, which includes tiers and
-   roll ranges). Plain **Ctrl+C** also works, but hybrid mods can't be told apart from it.
-2. Paste into the box with Ctrl+V.
+- **Hotkey:** in game, hover an item and press **Ctrl+D**. A popup appears beside the mouse.
+  Press Esc, or click back into the game, to close it. The main window must be open (it can sit
+  minimised).
+- **Paste:** copy an item with **Ctrl+Alt+C** (the advanced copy, with tiers and roll ranges)
+  and paste it into the main window's box.
+
+While the app runs, Ctrl+D belongs to it in every program (so a browser's "bookmark this page"
+won't work until you close Affix Ledger).
 
 ### After a game patch
 
@@ -52,7 +57,9 @@ src/core/           Pure TypeScript: no UI, no network, no Tauri. Unit-tested.
   gameData.ts       Loads the data file, finds bases, turns data text into templates.
   evaluate.ts       Matches each affix to a data mod; tiers, roll %, open slots, candidates.
   __fixtures__/     Item texts the tests run against.
-src/App.tsx         The React window: paste box and results.
+src/App.tsx         The main window: paste box and results.
+src/Overlay.tsx     The hotkey popup.
+src/EvaluationView.tsx   The results display, shared by both windows.
 scripts/build-data.mjs   Downloads and slims the RePoE data.
 src-tauri/          The Rust shell that turns the page into a Windows app.
 ```
@@ -74,6 +81,36 @@ the weight. The PoE2 export only carries 0 or 1 here, so it says *whether* a mod
 
 **Tiers.** All tiers of one mod share a `type`. Sorted by required level, the highest is tier 1.
 The in-game "Tier" number from the advanced copy is kept as well, in case it is counted differently.
+
+## How the hotkey works
+
+There were three ways to avoid pasting. Each has a different trade-off:
+
+| Approach | How it works | Why chosen or not |
+| --- | --- | --- |
+| **Hotkey that copies for you** (built) | Ctrl+D is registered with Windows; when pressed, the app presses Ctrl+Alt+C, reads the clipboard and shows a popup | One key press, one action: exactly what GGG's tool policy allows |
+| Clipboard watcher | The app checks the clipboard every fraction of a second and reacts to any item text | Reading the clipboard on a timer is what the policy forbids, and it also fires on copies you didn't mean to evaluate |
+| Reading the game's screen or memory | Screen capture plus text recognition, or reading the game process | Prohibited outright, and fragile |
+
+The pieces, all in `src-tauri/src/lib.rs` and `src/Overlay.tsx`:
+
+1. **Global shortcut** (`tauri-plugin-global-shortcut`). Windows' `RegisterHotKey` lets one
+   program claim a key combination system-wide, even while another window (the game) has focus.
+   Windows then sends that program a message whenever the keys are pressed.
+2. **Simulated key press** (`enigo` crate). This calls Windows' `SendInput`, which injects key
+   events as if typed. We send Ctrl+Alt+C, so the game copies the hovered item with full detail.
+   Every key pressed is released again, so nothing is left stuck down.
+3. **Clipboard** (`tauri-plugin-clipboard-manager`). Before copying we save what you had copied
+   and clear the clipboard; we then check every 20 ms, for at most 0.6 s, until text starting
+   with `Item Class:` appears; finally your old clipboard text is put back. This short check
+   happens only inside the one key press, never on its own.
+4. **Second window.** `tauri.conf.json` declares a hidden, borderless, always-on-top window called
+   `overlay`. Rust moves it beside the mouse (flipping left near the screen edge), sends it the
+   item text as an *event*, and shows it. Both windows load the same page; `main.tsx` checks the
+   window's label to choose the paste screen or the popup.
+5. **Events.** Rust calls `emit_to("overlay", "item-copied", text)`; the popup's React code
+   subscribes with `listen("item-copied", ...)`. Events are Tauri's message channel from Rust
+   to the web page.
 
 ## Tests
 
