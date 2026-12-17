@@ -14,9 +14,30 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-/// The hotkey. Ctrl+D is free in PoE2's default bindings and matches other price-check tools.
-fn hotkey() -> Shortcut {
+/// Evaluate the hovered item. Ctrl+D is free in PoE2's default bindings.
+fn evaluate_key() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL), Code::KeyD)
+}
+
+/// Remember the hovered item as what you have equipped in its slot.
+fn equip_key() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD)
+}
+
+/// What the popup should do with the copied text; becomes the event name sent to the page.
+#[derive(Clone, Copy)]
+enum Action {
+    Evaluate,
+    Equip,
+}
+
+impl Action {
+    fn event(self) -> &'static str {
+        match self {
+            Action::Evaluate => "item-copied",
+            Action::Equip => "item-equipped",
+        }
+    }
 }
 
 /// Item text from the game always starts with this line.
@@ -30,16 +51,25 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if event.state() == ShortcutState::Pressed && *shortcut == hotkey() {
-                        // Work off the hotkey thread so Windows isn't kept waiting.
-                        let app = app.clone();
-                        thread::spawn(move || capture_and_show(&app));
+                    if event.state() != ShortcutState::Pressed {
+                        return;
                     }
+                    let action = if *shortcut == evaluate_key() {
+                        Action::Evaluate
+                    } else if *shortcut == equip_key() {
+                        Action::Equip
+                    } else {
+                        return;
+                    };
+                    // Work off the hotkey thread so Windows isn't kept waiting.
+                    let app = app.clone();
+                    thread::spawn(move || capture_and_show(&app, action));
                 })
                 .build(),
         )
         .setup(|app| {
-            app.global_shortcut().register(hotkey())?;
+            app.global_shortcut().register(evaluate_key())?;
+            app.global_shortcut().register(equip_key())?;
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -47,7 +77,7 @@ pub fn run() {
 }
 
 /// The whole hotkey action: copy the hovered item, read it, put the clipboard back, show the popup.
-fn capture_and_show(app: &AppHandle) {
+fn capture_and_show(app: &AppHandle, action: Action) {
     let clipboard = app.clipboard();
 
     // 1. Remember what was on the clipboard, then clear it, so we can tell when the game has
@@ -81,9 +111,10 @@ fn capture_and_show(app: &AppHandle) {
     // 5. Nothing under the mouse (or the game isn't in front): do nothing.
     let Some(text) = item_text else { return };
 
-    // 6. Hand the text to the popup window and show it beside the mouse.
+    // 6. Hand the text to both windows (the main window keeps the equipped list up to date),
+    //    then show the popup beside the mouse.
+    let _ = app.emit(action.event(), text);
     if let Some(popup) = app.get_webview_window("overlay") {
-        let _ = app.emit_to("overlay", "item-copied", text);
         if let Ok(cursor) = app.cursor_position() {
             let size = popup.outer_size().unwrap_or_default();
             let (mut x, mut y) = (cursor.x as i32 + 24, cursor.y as i32 - 40);
@@ -111,6 +142,8 @@ fn press_advanced_copy() -> Result<(), String> {
     // Give your finger a moment to leave D, or the game may see Ctrl+Alt+D+C.
     thread::sleep(Duration::from_millis(30));
     let keys = |enigo: &mut Enigo| -> Result<(), enigo::InputError> {
+        // Ctrl+Shift+D leaves Shift held; the game ignores Ctrl+Alt+Shift+C, so let Shift go.
+        enigo.key(Key::Shift, Direction::Release)?;
         enigo.key(Key::Control, Direction::Press)?;
         enigo.key(Key::Alt, Direction::Press)?;
         enigo.key(Key::Unicode('c'), Direction::Click)?;

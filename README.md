@@ -36,7 +36,12 @@ which is handy for quick UI work. `npm run tauri build` makes an installer under
 - **Paste:** copy an item with **Ctrl+Alt+C** (the advanced copy, with tiers and roll ranges)
   and paste it into the main window's box.
 
-While the app runs, Ctrl+D belongs to it in every program (so a browser's "bookmark this page"
+- **Compare with your gear:** open your character screen, hover each item you're wearing and
+  press **Ctrl+Shift+D** to save it as equipped. From then on every Ctrl+D popup starts with
+  "Better / Worse / About the same than your equipped …", stat by stat. Set what each stat is
+  worth to your build under *Stat weights* in the main window.
+
+While the app runs, Ctrl+D and Ctrl+Shift+D belongs to it in every program (so a browser's "bookmark this page"
 won't work until you close Affix Ledger).
 
 ### After a game patch
@@ -60,6 +65,10 @@ src/core/           Pure TypeScript: no UI, no network, no Tauri. Unit-tested.
 src/App.tsx         The main window: paste box and results.
 src/Overlay.tsx     The hotkey popup.
 src/EvaluationView.tsx   The results display, shared by both windows.
+src/ComparisonView.tsx   Better / worse than your equipped item.
+src/EquippedPanel.tsx    Saved gear and stat weights (main window).
+src/equipped.ts     Saving gear and weights in localStorage.
+src/core/compare.ts Stat totals, differences and the weighted score.
 scripts/build-data.mjs   Downloads and slims the RePoE data.
 src-tauri/          The Rust shell that turns the page into a Windows app.
 ```
@@ -111,6 +120,22 @@ The pieces, all in `src-tauri/src/lib.rs` and `src/Overlay.tsx`:
 5. **Events.** Rust calls `emit_to("overlay", "item-copied", text)`; the popup's React code
    subscribes with `listen("item-copied", ...)`. Events are Tauri's message channel from Rust
    to the web page.
+
+## How "better" is decided
+
+`src/core/compare.ts` adds up every stat line on each item by its `#` template (implicit, runes
+and explicit mods together), then takes new minus equipped for each stat. Each difference is
+multiplied by your weight for that stat, and the products are summed into one score. Above +5 is
+"better", below -5 "worse", in between "about the same". Weights are "worth of one point
+compared with one point of life", so the default resistance weight of 1.5 says 10% fire
+resistance is worth 15 life. Stats you haven't weighted are listed but don't count.
+
+This is a simple linear model: it ignores caps (resistance beyond 75% is wasted) and how stats
+multiply together in damage. A Path of Building calculation would capture those; it is a
+possible later step.
+
+Equipped items and weights are kept in the window's `localStorage`, a small key/value store the
+app keeps on disk between runs.
 
 ## Tests
 

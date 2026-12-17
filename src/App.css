@@ -40,3 +40,22 @@ footer { margin-top: 28px; }
 .overlay h2 { margin-top: 8px; }
 .overlay .candidates { grid-template-columns: 1fr; gap: 8px; }
 .overlay .hint { margin: 10px 0 0; text-align: right; }
+
+/* Comparison */
+.compare { margin: 12px 0; padding: 8px 12px; border: 1px solid #3a352b; border-radius: 6px; }
+.compare h3 { margin: 0 0 6px; }
+.verdict { font-weight: 600; margin: 4px 0; }
+.verdict.better { color: #8fc46a; }
+.verdict.worse { color: #e0745a; }
+.verdict.similar { color: #d9b36c; }
+table.diffs td { padding: 2px 8px 2px 0; }
+td.up { color: #8fc46a; text-align: right; }
+td.down { color: #e0745a; text-align: right; }
+.saved { color: #8fc46a; font-weight: 600; }
+.compare-empty { margin: 8px 0; }
+.panel { margin-top: 28px; }
+.weights input { width: 70px; }
+.add-weight { display: flex; gap: 8px; margin-top: 8px; }
+.add-weight input { flex: 1; }
+button, input { background: #26231c; color: inherit; border: 1px solid #3a352b; border-radius: 4px; padding: 3px 8px; }
+button:disabled { opacity: 0.5; }

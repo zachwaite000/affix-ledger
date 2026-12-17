@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
+import { ComparisonView } from "./ComparisonView";
+import { EquippedPanel } from "./EquippedPanel";
+import { useStored } from "./equipped";
 import { EvaluationView } from "./EvaluationView";
 import { useGameData } from "./useGameData";
 import "./App.css";
@@ -8,6 +11,7 @@ import "./App.css";
 export default function App() {
   const { data, error } = useGameData();
   const [text, setText] = useState("");
+  const { equipped, weights } = useStored();
 
   const result = useMemo((): { ev?: Evaluation; error?: string } => {
     if (!data || !text.trim()) return {};
@@ -38,7 +42,10 @@ export default function App() {
       />
 
       {result.error && <p className="warn">{result.error}</p>}
+      {result.ev && <ComparisonView item={result.ev.item} equipped={equipped} weights={weights} />}
       {result.ev && <EvaluationView ev={result.ev} />}
+
+      <EquippedPanel equipped={equipped} weights={weights} />
 
       <footer className="muted small">
         Personal tool. Not affiliated with or endorsed by Grinding Gear Games.
