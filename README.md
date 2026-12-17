@@ -149,6 +149,37 @@ fire resistance you have to spare costs nothing; losing it below the cap costs a
 would leave a resistance under the cap, or attributes below what you need, the popup says
 "Better stats, but risky" and lists why, and the slot glows orange.
 
+## Upgrade shopping list (Gear tab)
+
+The comparison run in reverse (`src/core/shopping.ts`). It values what you wear with your
+weights, values a *typical* roll (the middle of the best tier at your chosen item level) of
+every mod that can appear on that base, then greedily picks the most valuable mods, respecting
+3 prefixes, 3 suffixes and one mod per group, until they beat your item. That list is what to
+look for. Stats you are short of, from the planner, are listed above it.
+
+## Stash sweeper (Stash tab, Ctrl+Shift+S)
+
+Hover items in a stash tab and press Ctrl+Shift+S to add them. `src/core/sweep.ts` compares
+each with your gear (cap-aware) and suggests: **Equip** (better, no risk), **Keep** (risky
+upgrade, about as good, unique, or nothing to compare to), **Craft base** (normal or magic at
+item level 80+, or a rare with an open slot and two top-tier mods you value), **Salvage** (has
+quality or sockets, for the salvage bench) or **Vendor**. No "sell" in SSF.
+
+## Crafting advisor (Evaluate tab)
+
+`src/core/craft.ts` suggests the next currency for the item, best first, with odds. The odds
+count every mod tier that could roll as equally likely, because PoE2's data does not include
+real mod weights; use them to compare options. It knows: Transmutation, Augmentation, Regal,
+Alchemy, Essences, Exalted (and the Sinistral/Dextral Exaltation omens), Greater/Perfect orbs,
+Chaos (and Omen of Whittling, which removes the lowest-level mod), Annulment and Divine.
+
+## Loot filter rules (Loot filter tab)
+
+`src/core/filter.ts` writes filter blocks. A filter is a list of `Show`/`Hide` blocks: conditions
+(`Class`, `BaseType`, `Rarity`, `ItemLevel`) that must all match, then styling (`SetBorderColor`,
+`SetFontSize`, `PlayAlertSound`, `MinimapIcon`). The game uses the first block that matches, so
+paste these at the top of your filter. They only `Show`, so they cannot hide anything.
+
 ## The equipment screen
 
 `src/PaperDoll.tsx` draws your saved gear laid out by body slot. It is a CSS grid with *named

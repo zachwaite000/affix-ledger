@@ -4,8 +4,10 @@ import { assess, currentPlan } from "./core/assess";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
 import { ComparisonView } from "./ComparisonView";
+import { CraftAdvisor } from "./CraftAdvisor";
 import { EquippedPanel } from "./EquippedPanel";
 import { EvaluationView } from "./EvaluationView";
+import { LootFilterPanel } from "./LootFilterPanel";
 import { PlannerPanel } from "./PlannerPanel";
 import { ProfileBar } from "./ProfileBar";
 import { ShoppingList } from "./ShoppingList";
@@ -14,7 +16,7 @@ import { addToStash, useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
-const TABS = ["Evaluate", "Gear", "Planner", "Stash"] as const;
+const TABS = ["Evaluate", "Gear", "Planner", "Stash", "Loot filter"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -77,6 +79,7 @@ export default function App() {
           )}
           {result.ev && <ComparisonView item={result.ev.item} assessments={assessments} />}
           {result.ev && <EvaluationView ev={result.ev} />}
+          {result.ev && data && <CraftAdvisor ev={result.ev} data={data} weights={profile.weights} />}
         </>
       )}
       {tab === "Gear" && (
@@ -91,6 +94,7 @@ export default function App() {
         </>
       )}
       {tab === "Planner" && <PlannerPanel profile={profile} />}
+      {tab === "Loot filter" && data && <LootFilterPanel profile={profile} data={data} />}
       {tab === "Stash" && data && (
         <StashPanel
           profile={profile}

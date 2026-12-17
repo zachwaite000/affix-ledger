@@ -140,3 +140,8 @@ a { color: #d9b36c; }
 .advice { font-weight: 600; }
 .advice.better { color: #8fc46a; } .advice.similar { color: #d9b36c; } .advice.craft { color: #8fa8e8; } .advice.muted { color: #9a958a; }
 button.right { float: right; }
+.craft { margin-top: 20px; }
+.craft ol { padding-left: 20px; }
+.craft li { margin: 6px 0; }
+.chance { margin-left: 8px; font-size: 12px; padding: 0 6px; border-radius: 3px; background: #26231c; color: #8fa8e8; }
+.paste.filter { height: 420px; }
