@@ -131,3 +131,12 @@ a { color: #d9b36c; }
 .verdict.risky { color: #ff9a4c; }
 .slot.risky { border: 2px solid #ff9a4c; box-shadow: 0 0 12px #ff9a4c66; }
 .slot.risky .slot-score { color: #ff9a4c; }
+.ilvl { width: 56px; }
+.shopping { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.shop-card { border: 1px solid #3a352b; border-radius: 6px; padding: 8px 12px; }
+.shop-card h4 { margin: 0 0 2px; color: #d9b36c; }
+.shop-card ul { margin: 4px 0; padding-left: 18px; }
+.shop-card li { margin: 2px 0; }
+.advice { font-weight: 600; }
+.advice.better { color: #8fc46a; } .advice.similar { color: #d9b36c; } .advice.craft { color: #8fa8e8; } .advice.muted { color: #9a958a; }
+button.right { float: right; }

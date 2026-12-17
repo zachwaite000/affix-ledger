@@ -110,6 +110,16 @@ export function clearSlot(slot: string, index?: number) {
   });
 }
 
+/** Adds an item to the stash sweep list (ignoring an exact duplicate). Returns the new count. */
+export function addToStash(text: string): number {
+  let n = 0;
+  updateProfile((p) => {
+    if (!p.stash.includes(text)) p.stash.push(text);
+    n = p.stash.length;
+  });
+  return n;
+}
+
 export const saveWeights = (w: Weights) => updateProfile((p) => (p.weights = w));
 
 export function switchProfile(id: string) {

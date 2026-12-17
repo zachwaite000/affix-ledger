@@ -9,7 +9,7 @@ import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
 import { assess } from "./core/assess";
 import { ComparisonView } from "./ComparisonView";
-import { equipItem, useStore } from "./store";
+import { addToStash, equipItem, useStore } from "./store";
 import { EvaluationView } from "./EvaluationView";
 import { PaperDoll } from "./PaperDoll";
 import { useGameData } from "./useGameData";
@@ -31,6 +31,10 @@ export default function Overlay() {
     const unlisten = Promise.all([
       listen<string>("item-copied", (e) => {
         setSavedSlot(null);
+        setText(e.payload);
+      }),
+      listen<string>("item-stashed", (e) => {
+        setSavedSlot(`stash:${addToStash(e.payload)}`);
         setText(e.payload);
       }),
       listen<string>("item-equipped", (e) => {
@@ -68,7 +72,9 @@ export default function Overlay() {
         <p className="saved">
           {savedSlot === "none"
             ? "That isn't equipment, so nothing was saved."
-            : `Saved as ${profile.name}'s equipped ${savedSlot.toLowerCase()}.`}
+            : savedSlot.startsWith("stash:")
+              ? `Added to the stash sweep (${savedSlot.slice(6)} items). See the Stash tab.`
+              : `Saved as ${profile.name}'s equipped ${savedSlot.toLowerCase()}.`}
         </p>
       )}
       {result.ev && (

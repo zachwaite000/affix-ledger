@@ -24,11 +24,17 @@ fn equip_key() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD)
 }
 
+/// Add the hovered item to the stash sweep list.
+fn stash_key() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyS)
+}
+
 /// What the popup should do with the copied text; becomes the event name sent to the page.
 #[derive(Clone, Copy)]
 enum Action {
     Evaluate,
     Equip,
+    Stash,
 }
 
 impl Action {
@@ -36,6 +42,7 @@ impl Action {
         match self {
             Action::Evaluate => "item-copied",
             Action::Equip => "item-equipped",
+            Action::Stash => "item-stashed",
         }
     }
 }
@@ -58,6 +65,8 @@ pub fn run() {
                         Action::Evaluate
                     } else if *shortcut == equip_key() {
                         Action::Equip
+                    } else if *shortcut == stash_key() {
+                        Action::Stash
                     } else {
                         return;
                     };
@@ -70,6 +79,7 @@ pub fn run() {
         .setup(|app| {
             app.global_shortcut().register(evaluate_key())?;
             app.global_shortcut().register(equip_key())?;
+            app.global_shortcut().register(stash_key())?;
             Ok(())
         })
         .run(tauri::generate_context!())

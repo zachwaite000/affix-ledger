@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useState } from "react";
-import { assess } from "./core/assess";
+import { assess, currentPlan } from "./core/assess";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
 import { ComparisonView } from "./ComparisonView";
@@ -8,11 +8,13 @@ import { EquippedPanel } from "./EquippedPanel";
 import { EvaluationView } from "./EvaluationView";
 import { PlannerPanel } from "./PlannerPanel";
 import { ProfileBar } from "./ProfileBar";
-import { useStore } from "./store";
+import { ShoppingList } from "./ShoppingList";
+import { StashPanel } from "./StashPanel";
+import { addToStash, useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
-const TABS = ["Evaluate", "Gear", "Planner"] as const;
+const TABS = ["Evaluate", "Gear", "Planner", "Stash"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -68,19 +70,37 @@ export default function App() {
             spellCheck={false}
           />
           {result.error && <p className="warn">{result.error}</p>}
+          {result.ev && (
+            <p>
+              <button onClick={() => addToStash(text)}>Add to stash sweep</button>
+            </p>
+          )}
           {result.ev && <ComparisonView item={result.ev.item} assessments={assessments} />}
           {result.ev && <EvaluationView ev={result.ev} />}
         </>
       )}
       {tab === "Gear" && (
-        <EquippedPanel
-          equipped={profile.equipped}
-          weights={profile.weights}
-          candidate={result.ev?.item}
-          assessments={assessments}
-        />
+        <>
+          <EquippedPanel
+            equipped={profile.equipped}
+            weights={profile.weights}
+            candidate={result.ev?.item}
+            assessments={assessments}
+          />
+          {data && <ShoppingList profile={profile} data={data} report={currentPlan(profile)} />}
+        </>
       )}
       {tab === "Planner" && <PlannerPanel profile={profile} />}
+      {tab === "Stash" && data && (
+        <StashPanel
+          profile={profile}
+          data={data}
+          onOpen={(t) => {
+            setText(t);
+            setTab("Evaluate");
+          }}
+        />
+      )}
 
       <footer className="muted small">Personal tool. Not affiliated with or endorsed by Grinding Gear Games.</footer>
     </main>
