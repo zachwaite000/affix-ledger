@@ -25,6 +25,15 @@ serde_json = "1"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-clipboard-manager = "2"
 enigo = "0.6.1"
+# The Path of Building engine: an embedded LuaJIT, compiled from source with the app.
+mlua = { version = "0.12", features = ["luajit", "vendored"] }
+# Downloading and checking Path of Building's files.
+ureq = "3"
+sha1 = "0.11"
+roxmltree = "0.21"
+# Reading Path of Building build codes (base64 text around zlib-compressed XML).
+base64 = "0.23"
+flate2 = "1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

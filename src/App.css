@@ -145,3 +145,10 @@ button.right { float: right; }
 .craft li { margin: 6px 0; }
 .chance { margin-left: 8px; font-size: 12px; padding: 0 6px; border-radius: 3px; background: #26231c; color: #8fa8e8; }
 .paste.filter { height: 420px; }
+
+/* Build tab and Path of Building results */
+.paste.code { min-height: 70px; font-size: 11px; word-break: break-all; }
+.build-summary { margin-top: 12px; }
+.compare.pob { border-color: #5a4a2a; }
+.credit { margin-top: 16px; }
+.credit a { color: #d9b36c; }

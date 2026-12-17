@@ -3,12 +3,15 @@ import { useEffect, useMemo, useState } from "react";
 import { assess, currentPlan } from "./core/assess";
 import { evaluate, type Evaluation } from "./core/evaluate";
 import { parseItem } from "./core/parseItem";
+import { BuildPanel, EngineStatus } from "./BuildPanel";
 import { ComparisonView } from "./ComparisonView";
 import { CraftAdvisor } from "./CraftAdvisor";
 import { EquippedPanel } from "./EquippedPanel";
 import { EvaluationView } from "./EvaluationView";
 import { LootFilterPanel } from "./LootFilterPanel";
 import { PlannerPanel } from "./PlannerPanel";
+import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
+import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
 import { ShoppingList } from "./ShoppingList";
 import { StashPanel } from "./StashPanel";
@@ -16,7 +19,7 @@ import { addToStash, useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
-const TABS = ["Evaluate", "Gear", "Planner", "Stash", "Loot filter"] as const;
+const TABS = ["Evaluate", "Gear", "Build", "Planner", "Stash", "Loot filter"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -42,6 +45,11 @@ export default function App() {
   }, [data, text]);
 
   const assessments = useMemo(() => (result.ev ? assess(result.ev.item, profile) : []), [result.ev, profile]);
+
+  // Path of Building: the engine's state, your build loaded into it, and this item compared.
+  const pobStatus = usePobStatus();
+  const pob = usePobBuild(profile, pobStatus);
+  const pobResult = usePobCompare(result.ev ? text : undefined, pob.summary);
 
   return (
     <main className="app">
@@ -77,6 +85,7 @@ export default function App() {
               <button onClick={() => addToStash(text)}>Add to stash sweep</button>
             </p>
           )}
+          {result.ev && pob.summary && <PobImpact result={pobResult} />}
           {result.ev && <ComparisonView item={result.ev.item} assessments={assessments} />}
           {result.ev && <EvaluationView ev={result.ev} />}
           {result.ev && data && <CraftAdvisor ev={result.ev} data={data} weights={profile.weights} />}
@@ -93,6 +102,17 @@ export default function App() {
           {data && <ShoppingList profile={profile} data={data} report={currentPlan(profile)} />}
         </>
       )}
+      {tab === "Build" && (
+        <BuildPanel
+          key={profile.id}
+          profile={profile}
+          status={pobStatus}
+          summary={pob.summary}
+          error={pob.error}
+          loading={pob.loading}
+        />
+      )}
+      {tab !== "Build" && <EngineStatus status={pobStatus} />}
       {tab === "Planner" && <PlannerPanel profile={profile} />}
       {tab === "Loot filter" && data && <LootFilterPanel profile={profile} data={data} />}
       {tab === "Stash" && data && (
@@ -106,7 +126,10 @@ export default function App() {
         />
       )}
 
-      <footer className="muted small">Personal tool. Not affiliated with or endorsed by Grinding Gear Games.</footer>
+      <footer className="muted small">
+        Personal tool. Not affiliated with or endorsed by Grinding Gear Games. Build calculations by Path of Building
+        Community (MIT licence).
+      </footer>
     </main>
   );
 }

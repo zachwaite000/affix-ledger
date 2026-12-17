@@ -25,6 +25,10 @@ export interface Profile {
   stage: StageId;
   /** Items captured from your stash for the sweeper. */
   stash: string[];
+  /** Path of Building export code (or pobb.in link) for this character; "" for none. */
+  pobCode: string;
+  /** Put the gear you captured with Ctrl+Shift+D over the gear saved in the PoB build. */
+  pobUseCaptured: boolean;
 }
 
 interface Store {
@@ -44,6 +48,8 @@ export function newProfile(name: string): Profile {
     campaign: {},
     stage: "act1",
     stash: [],
+    pobCode: "",
+    pobUseCaptured: true,
   };
 }
 

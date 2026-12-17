@@ -7,6 +7,8 @@
 //! One key press = one action, as GGG's tool policy asks: nothing here runs on a timer, and the
 //! clipboard is only read in the half second after you press the hotkey.
 
+mod pob;
+
 use std::{thread, time::Duration};
 
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
@@ -76,7 +78,10 @@ pub fn run() {
                 })
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![pob::pob_status, pob::pob_load, pob::pob_compare])
         .setup(|app| {
+            let engine = pob::Pob::start(app.handle())?;
+            app.manage(engine);
             app.global_shortcut().register(evaluate_key())?;
             app.global_shortcut().register(equip_key())?;
             app.global_shortcut().register(stash_key())?;

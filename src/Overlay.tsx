@@ -12,6 +12,8 @@ import { ComparisonView } from "./ComparisonView";
 import { addToStash, equipItem, useStore } from "./store";
 import { EvaluationView } from "./EvaluationView";
 import { PaperDoll } from "./PaperDoll";
+import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
+import { PobImpact } from "./PobImpact";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
@@ -64,6 +66,10 @@ export default function Overlay() {
     [result.ev, savedSlot, profile],
   );
 
+  const pobStatus = usePobStatus();
+  const pob = usePobBuild(profile, pobStatus);
+  const pobResult = usePobCompare(result.ev && !savedSlot ? (text ?? undefined) : undefined, pob.summary);
+
   return (
     <main className="overlay" data-tauri-drag-region>
       {error && <p className="warn">{error}</p>}
@@ -85,6 +91,7 @@ export default function Overlay() {
           compact
         />
       )}
+      {result.ev && !savedSlot && pob.summary && <PobImpact result={pobResult} compact />}
       {result.ev && !savedSlot && <ComparisonView item={result.ev.item} assessments={assessments} />}
       {result.ev ? <EvaluationView ev={result.ev} compact /> : <p className="muted">Waiting for an item…</p>}
       <p className="muted small hint">Esc to close</p>

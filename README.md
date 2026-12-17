@@ -6,6 +6,11 @@ exists at this item level. It also lists the mods that could still roll in the o
 
 Personal tool. Not affiliated with or endorsed by Grinding Gear Games.
 
+Build calculations (the Build tab, and the "Path of Building" box in comparisons) are done by
+[Path of Building Community, PoE2 edition](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2),
+MIT licence, copyright its contributors. The app downloads it from that project's GitHub; it is
+not part of this repository.
+
 ## Running it on Windows
 
 ### One-time setup
@@ -205,6 +210,55 @@ possible later step.
 
 Equipped items and weights are kept in the window's `localStorage`, a small key/value store the
 app keeps on disk between runs.
+
+## Path of Building engine (Build tab)
+
+Paste your build's Path of Building code into the **Build** tab (in PoB: Import/Export Build,
+Generate, Copy; a pobb.in link works too). From then on every item you check gets a
+"Path of Building" box with the real change in DPS, life, energy shield, effective HP and the
+biggest hit of each damage type you can survive, with your passive tree, ascendancy, gems and
+configuration all counted. Each profile keeps its own code.
+
+**Which gear?** By default the gear you captured in game with Ctrl+Shift+D replaces the gear
+saved in the PoB build, slot by slot, so the numbers follow what you are actually wearing.
+Untick the box on the Build tab to use the build's own gear instead.
+
+**The verdict** looks at three numbers, with Hardcore in mind: DPS, effective HP, and the
+*lowest* max hit (the damage type most likely to kill you). Better or worse means they agree.
+"More damage, but less survivable" and "Safer, but less damage" mean they disagree, and that
+call is yours. Changes under 1% count as no change.
+
+### How it works
+
+- **PoB is a Lua program.** Its calculations don't need its window: PoB ships a "headless"
+  mode for its own tests. `src-tauri/src/pob/bridge.lua` is our version of that wrapper. It
+  points PoB's file paths at its folder, loads a build, places your gear, and asks PoB's own
+  `GetMiscCalculator` the same "what if I wore this?" question PoB's item tooltips use.
+- **LuaJIT is built into the app** by the `mlua` crate (`features = ["luajit", "vendored"]`),
+  compiled from source by the same Microsoft C++ tools that build the rest. PoB uses two newer
+  pieces of LuaJIT syntax (`a += 1` and `t?.x`), which recent LuaJIT supports.
+- **One thread owns the engine.** A Lua interpreter can only be used by one thread at a time,
+  so the engine lives on its own thread and the windows send it jobs (`src-tauri/src/pob/mod.rs`).
+  Starting PoB takes 2 to 3 seconds, loading a build under half a second, and comparing an
+  item a few hundredths of a second.
+- **Download and updates** (`src-tauri/src/pob/update.rs`). On every start the app fetches
+  PoB's release manifest, a list of every file with its SHA-1 fingerprint, from the project's
+  release branch on GitHub. It downloads only the files that changed, checks each against its
+  fingerprint before saving it, and skips what the calculations don't need (images, fonts,
+  older passive trees, PoB's own Windows programs). The first download is about 1,300 files
+  and 40 MB, under a minute. Offline, the copy you already have is used. Files live in the
+  app's data folder, under `path-of-building`.
+- **Build codes** are the build's XML, compressed with zlib and written as URL-safe base64.
+  `decode_build` reverses that in Rust before PoB sees it.
+
+Two engine tests download the real PoB and run it; they are skipped by default because they
+need the internet:
+
+```powershell
+cd src-tauri
+cargo test -- --ignored end_to_end
+cargo test -- --ignored build_code
+```
 
 ## Tests
 
