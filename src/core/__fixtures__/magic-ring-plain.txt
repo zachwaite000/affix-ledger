@@ -1,0 +1,13 @@
+Item Class: Rings
+Rarity: Magic
+Stout Ruby Ring of the Polar Bear
+--------
+Requirements:
+Level: 30
+--------
+Item Level: 68
+--------
++25% to Fire Resistance (implicit)
+--------
++64 to maximum Life
++31% to Cold Resistance

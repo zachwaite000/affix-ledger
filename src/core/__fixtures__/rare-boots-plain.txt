@@ -1,0 +1,17 @@
+Item Class: Boots
+Rarity: Rare
+Gale Stride
+Sekhema Sandals
+--------
+Evasion Rating: 145
+--------
+Requirements:
+Level: 52
+Dex: 68
+--------
+Item Level: 79
+--------
+30% increased Movement Speed
++64 to maximum Life
++38% to Fire Resistance
++22% to Lightning Resistance

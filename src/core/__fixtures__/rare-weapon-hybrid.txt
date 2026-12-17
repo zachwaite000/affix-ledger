@@ -1,0 +1,24 @@
+Item Class: Two Hand Maces
+Rarity: Rare
+Grim Thunder
+Massive Greathammer
+--------
+Physical Damage: 120-180 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.10
+--------
+Requirements:
+Level: 60
+Str: 140
+--------
+Item Level: 82
+--------
+{ Fractured Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+155(155-169)% increased Physical Damage (fractured)
+{ Prefix Modifier "Dictator's" (Tier: 1) — Damage, Physical, Attack }
+77(75-79)% increased Physical Damage
++190(175-200) to Accuracy Rating
+{ Desecrated Suffix Modifier "of Celebration" (Tier: 1) — Attack, Speed }
+27(26-28)% increased Attack Speed (desecrated)
+{ Prefix Modifier "Crackling" (Tier: 7) — Damage, Elemental, Lightning, Attack }
+Adds 3(1-4) to 60(48-70) Lightning Damage

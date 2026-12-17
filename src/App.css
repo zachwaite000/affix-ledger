@@ -1,0 +1,33 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: #e8e4dc;
+  background: #16140f;
+  color-scheme: dark;
+}
+body { margin: 0; }
+.app { max-width: 980px; margin: 0 auto; padding: 16px 20px 32px; }
+.top { display: flex; align-items: baseline; gap: 12px; }
+h1 { font-size: 20px; margin: 0 0 12px; color: #d9b36c; }
+h2 { font-size: 17px; margin: 20px 0 8px; }
+h3 { font-size: 15px; margin: 20px 0 4px; }
+.muted { color: #9a958a; font-weight: normal; }
+.small { font-size: 12px; }
+.warn { color: #e6a15a; margin: 4px 0; }
+.paste {
+  width: 100%; box-sizing: border-box; height: 140px; resize: vertical;
+  background: #0e0d0a; color: inherit; border: 1px solid #3a352b; border-radius: 6px;
+  padding: 8px; font-family: Consolas, monospace; font-size: 12px;
+}
+.slots { margin: 4px 0 8px; }
+table.affixes { width: 100%; border-collapse: collapse; }
+.affixes th { text-align: left; font-weight: 600; color: #9a958a; border-bottom: 1px solid #3a352b; padding: 6px 8px; }
+.affixes td { border-bottom: 1px solid #26231c; padding: 6px 8px; vertical-align: top; }
+.roll { position: relative; display: inline-block; width: 90px; height: 16px; background: #26231c; border-radius: 3px; }
+.roll .bar { position: absolute; inset: 0 auto 0 0; background: #6d8f4e; border-radius: 3px; }
+.roll .label { position: relative; padding-left: 6px; font-size: 12px; line-height: 16px; }
+.candidates { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.candidates ul { list-style: none; margin: 0; padding: 0; }
+.candidates li { padding: 4px 0; border-bottom: 1px solid #26231c; }
+.candidates li.head { font-weight: 600; color: #d9b36c; }
+footer { margin-top: 28px; }
