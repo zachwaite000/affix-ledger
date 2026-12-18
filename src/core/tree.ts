@@ -122,6 +122,18 @@ export function adjacency(data: TreeData): Map<number, number[]> {
 }
 
 /**
+ * The passives you can take right now, as in the game: not yet taken, and joined by a line to
+ * one you already have (your class start counts). `canTake` filters out the ones that don't
+ * apply, such as another ascendancy's passives or other classes' starts.
+ */
+export function availableNodes(allocated: Set<number>, adj: Map<number, number[]>, canTake: (id: number) => boolean): Set<number> {
+  const out = new Set<number>();
+  for (const id of allocated)
+    for (const next of adj.get(id) ?? []) if (!allocated.has(next) && canTake(next)) out.add(next);
+  return out;
+}
+
+/**
  * The shortest way from what you have allocated to `target`, for highlighting while you hover
  * (PoB works out the real path when you click). Returns the passives you would add, target
  * included, nearest-to-your-tree first (the order you would take them), or an empty list when

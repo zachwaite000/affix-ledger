@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjacency, arcAngles, placeAscendancies, guessPath, isVisible, searchTree, treeBounds, type TreeData, type TreeNode } from "./tree";
+import { adjacency, availableNodes, arcAngles, placeAscendancies, guessPath, isVisible, searchTree, treeBounds, type TreeData, type TreeNode } from "./tree";
 
 const node = (id: number, x: number, y: number, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -75,5 +75,14 @@ describe("passive tree helpers", () => {
     });
     expect(placed.nodes.map((n) => [n.x, n.y])).toEqual([[0, 0], [-100, 0], [100, 0]]);
     expect(placed.edges[0]).toEqual([7, 8, 0, 100, 141]);
+  });
+});
+
+describe("availableNodes", () => {
+  it("offers only passives joined to ones already taken", () => {
+    // 1 - 2 - 3 - 4, and 5 hangs off 1 but belongs to another ascendancy.
+    const adj = adjacency({ nodes: [], edges: [[1, 2], [2, 3], [3, 4], [1, 5]], classes: [] } as never);
+    const got = availableNodes(new Set([1, 2]), adj, (id) => id !== 5);
+    expect([...got]).toEqual([3]);
   });
 });

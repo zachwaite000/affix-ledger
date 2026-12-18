@@ -12,7 +12,7 @@ import { changes, fmt, type PobLabel, type PobStats, type PobSummary } from "./c
 import {
   adjacency,
   arcAngles,
-  guessPath,
+  availableNodes,
   isVisible,
   nodeRadius,
   placeAscendancies,
@@ -65,6 +65,7 @@ const COLOURS = {
   path: "#8fc46a",
   refund: "#ff7a5c",
   found: "#ffe066",
+  available: "#8fc46a",
   text: "#e8e2d4",
 };
 
@@ -117,16 +118,20 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
   const ascendancy = cls?.ascendancies.find((a) => a.id === spec?.ascendClassId)?.name;
   const found = useMemo(() => (tree ? searchTree(tree.nodes, query) : new Set<number>()), [tree, query]);
 
-  // The passives the hovered one would add (a guess for highlighting; PoB decides on click),
-  // or, for an allocated one, nothing: refunds are shown by the preview numbers.
-  const hoverPath = useMemo(() => {
-    if (!hover || !spec || allocated.has(hover.id)) return new Set<number>();
-    const blocked = (id: number) => {
+  // Only passives joined to ones you already have can be taken, as in the game.
+  const available = useMemo(() => {
+    if (!spec) return new Set<number>();
+    return availableNodes(allocated, adj, (id) => {
       const n = byId.get(id);
-      return !n || !isVisible(n, ascendancy) || (n.kind === "ClassStart" && !allocated.has(id));
-    };
-    return new Set(guessPath(hover.id, allocated, adj, blocked));
-  }, [hover, spec, allocated, adj, byId, ascendancy]);
+      return !!n && isVisible(n, ascendancy) && n.kind !== "ClassStart" && n.kind !== "AscendClassStart";
+    });
+  }, [spec, allocated, adj, byId, ascendancy]);
+
+  // The hovered passive, when it can be taken, for the green highlight.
+  const hoverPath = useMemo(
+    () => (hover && available.has(hover.id) ? new Set([hover.id]) : new Set<number>()),
+    [hover, available],
+  );
 
   // ---- The view: scale and offset, kept in a ref so panning doesn't re-render React ---------
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -225,10 +230,24 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
         : outlined
           ? COLOURS.nodeFill
           : (iconColour ?? COLOURS.nodeStroke);
-      ctx.globalAlpha = !isAlloc && !outlined ? 0.7 : 1;
+      const canTake = available.has(n.id);
+      // Passives you can't reach yet are dimmed, as in the game.
+      ctx.globalAlpha = isAlloc || canTake ? 1 : outlined ? 0.45 : 0.35;
       ctx.fill();
-      ctx.globalAlpha = 1;
-      if (!outlined && !hoverPath.has(n.id) && !found.has(n.id)) continue;
+      if (canTake) {
+        // A ring round each passive you can take next.
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r + 3.5 * px, 0, Math.PI * 2);
+        ctx.lineWidth = 2 * px;
+        ctx.strokeStyle = COLOURS.available;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!outlined && !hoverPath.has(n.id) && !found.has(n.id)) {
+        ctx.globalAlpha = 1;
+        continue;
+      }
       // The icon, once the passive is big enough on screen to read it.
       if (icon && r / px >= 7) {
         const ink = isAlloc ? "#1a160f" : (iconColour ?? COLOURS.text);
@@ -259,6 +278,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
               ? COLOURS.alloc
               : COLOURS.nodeStroke;
       ctx.stroke();
+      ctx.globalAlpha = 1;
       if (found.has(n.id)) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, r + 6 * px, 0, Math.PI * 2);
@@ -274,7 +294,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
         ctx.fillText(label, n.x, n.y + r + 13 * px);
       }
     }
-  }, [tree, byId, allocated, icons, spec, hoverPath, hover, found, ascendancy, cls, width, fit]);
+  }, [tree, byId, allocated, available, icons, spec, hoverPath, hover, found, ascendancy, cls, width, fit]);
 
   useEffect(draw, [draw]);
 
@@ -378,6 +398,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
     setChooser(undefined);
     if (!n) return;
     if (allocated.has(n.id)) void act("dealloc", n.id);
+    else if (!available.has(n.id)) return; // not joined to your tree yet
     else if (n.options?.length) setChooser({ node: n, x: p.x, y: p.y });
     else void act("alloc", n.id);
   };
@@ -385,7 +406,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
   // The hover box asks the engine what this passive (and its path) would change.
   useEffect(() => {
     setPreview(undefined);
-    if (!hover || linked) return;
+    if (!hover || linked || !(allocated.has(hover.id) || available.has(hover.id))) return;
     let current = true;
     const timer = setTimeout(() => {
       invoke<Preview>("pob_preview", { id: hover.id }).then((p) => current && setPreview(p), () => {});
@@ -394,7 +415,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
       current = false;
       clearTimeout(timer);
     };
-  }, [hover?.id, spec, linked]);
+  }, [hover?.id, spec, linked, allocated, available]);
 
   // ---- Starting a build from nothing ------------------------------------------------------
   const startNew = async (classId: number) => {
@@ -503,7 +524,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
             ` · Weapon sets ${spec.points.weaponSet1} / ${spec.points.weaponSet2}`}
           {summary.level ? ` · Level ${summary.level}` : ""}
           <span className="muted">
-            {"  "}Click a passive to take it (with the path to it), click a taken one to refund it. Drag to move, wheel
+            {"  "}Click a passive with a green ring to take it (only ones joined to your tree can be taken, as in the game), click a taken one to refund it. Drag to move, wheel
             to zoom.
           </span>
           <button className="link" onClick={() => (fit(), draw())}>
@@ -568,6 +589,9 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
                 {s}
               </p>
             ))}
+            {spec && !linked && !allocated.has(hovered.id) && !available.has(hovered.id) && hovered.kind !== "ClassStart" && (
+              <p className="muted small tip-head">Not reachable yet: take a passive next to your tree first.</p>
+            )}
             {preview && (
               <>
                 <p className="muted small tip-head">

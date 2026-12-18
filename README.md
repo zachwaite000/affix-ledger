@@ -270,8 +270,9 @@ cargo test -- --ignored build_code
 ## Passive tree (Tree tab)
 
 The whole passive tree, drawn by the app in its own style (none of GGG's artwork is used).
-Choose a class and ascendancy, then click passives: a click takes the passive and the path to
-it, a click on a taken passive refunds it and everything that depends on it. Attribute passives
+Choose a class and ascendancy, then click passives. As in the game, only passives joined to
+ones you already have can be taken: they wear a green ring, and the rest are dimmed. A click on
+a taken passive refunds it and everything that depends on it. Attribute passives
 ask which attribute. "Spend" switches between normal points and weapon-set points. Hover any
 passive to see its stats and, from Path of Building, exactly what taking or refunding it would
 do to your DPS, life, effective HP, max hits and resistances. Search highlights matching
@@ -306,8 +307,8 @@ list of keyword rules; the first matching rule wins, so "minion life" is a minio
   the shape of the tree stays readable.
 - **Rules.** Clicks go to `AL_treeAction`, which calls PoB's own `AllocNode` / `DeallocNode`,
   `SelectClass`, `SelectAscendClass` and `SwitchAttributeNode`. The app never decides what is
-  allowed; PoB does. The green path shown while hovering is only a quick guess for the eye
-  (`guessPath`, a breadth-first search); the click uses PoB's real path.
+  allowed; PoB does. On top of that, the app only lets you click passives next to your tree
+  (`availableNodes` in `src/core/tree.ts`), one point at a time like the game.
 - **Previews** use PoB's calculator with `addNodes` / `removeNodes`, the same as PoB's own
   passive tooltips.
 - **Saving.** After each change the engine saves the build as XML; Rust compresses it into a
