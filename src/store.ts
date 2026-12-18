@@ -27,6 +27,8 @@ export interface Profile {
   stash: string[];
   /** Path of Building export code (or pobb.in link) for this character; "" for none. */
   pobCode: string;
+  /** Path of Building build file linked to this profile (reloaded whenever PoB saves it); "" for none. */
+  pobFile: string;
   /** Put the gear you captured with Ctrl+Shift+D over the gear saved in the PoB build. */
   pobUseCaptured: boolean;
 }
@@ -49,6 +51,7 @@ export function newProfile(name: string): Profile {
     stage: "act1",
     stash: [],
     pobCode: "",
+    pobFile: "",
     pobUseCaptured: true,
   };
 }

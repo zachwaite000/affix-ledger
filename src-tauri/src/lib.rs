@@ -78,7 +78,14 @@ pub fn run() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![pob::pob_status, pob::pob_load, pob::pob_compare])
+        .invoke_handler(tauri::generate_handler![
+            pob::pob_status,
+            pob::pob_load,
+            pob::pob_compare,
+            pob::pob_builds_folder,
+            pob::pob_list_builds,
+            pob::pob_file_modified
+        ])
         .setup(|app| {
             let engine = pob::Pob::start(app.handle())?;
             app.manage(engine);

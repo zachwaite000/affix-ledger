@@ -110,6 +110,7 @@ export default function App() {
           summary={pob.summary}
           error={pob.error}
           loading={pob.loading}
+          modified={pob.modified}
         />
       )}
       {tab !== "Build" && <EngineStatus status={pobStatus} />}

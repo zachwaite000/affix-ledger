@@ -11,6 +11,7 @@
 //! three seconds; after that, loading a build takes under half a second and comparing an item
 //! takes a few hundredths of a second.
 
+mod files;
 mod update;
 
 use std::{
@@ -271,14 +272,47 @@ pub fn pob_status(pob: State<'_, Pob>) -> Status {
     pob.status.lock().unwrap().clone()
 }
 
-/// Loads your build (from a PoB code) with your captured gear on top. Returns a JSON summary.
+/// Where Path of Building saves its builds on this PC. `custom` overrides it when you have
+/// moved PoB's builds somewhere it doesn't record (a portable copy of PoB, say).
+#[tauri::command]
+pub fn pob_builds_folder(app: AppHandle, custom: Option<String>) -> Result<files::BuildsFolder, String> {
+    let folder = match custom.filter(|c| !c.trim().is_empty()) {
+        Some(c) => PathBuf::from(c.trim()),
+        None => files::builds_folder(&app.path().document_dir().map_err(|e| e.to_string())?),
+    };
+    Ok(files::BuildsFolder { exists: folder.is_dir(), folder: folder.to_string_lossy().into_owned() })
+}
+
+/// The builds in that folder, newest first.
+#[tauri::command]
+pub async fn pob_list_builds(folder: String) -> Result<Vec<files::BuildFile>, String> {
+    blocking(move || Ok(files::list_builds(std::path::Path::new(&folder)))).await
+}
+
+/// When the linked build was last saved (milliseconds), or nothing if the file is gone. The
+/// windows ask every two seconds, which is how a save in PoB shows up here.
+#[tauri::command]
+pub fn pob_file_modified(path: String) -> Option<u64> {
+    files::modified_ms(std::path::Path::new(&path))
+}
+
+/// Loads your build (from a linked PoB file or a PoB code) with your captured gear on top. Returns a JSON summary.
 /// Loading the same build and gear twice is free: the second call returns the saved summary.
 #[tauri::command]
-pub async fn pob_load(pob: State<'_, Pob>, code: String, gear: Vec<GearItem>) -> Result<serde_json::Value, String> {
+pub async fn pob_load(
+    pob: State<'_, Pob>,
+    code: String,
+    file: Option<String>,
+    gear: Vec<GearItem>,
+) -> Result<serde_json::Value, String> {
     pob.ready()?;
     let jobs = pob.sender();
     let text = blocking(move || {
-        let xml = decode_build(&code)?;
+        // A linked PoB build file wins over a pasted code.
+        let xml = match file.filter(|f| !f.trim().is_empty()) {
+            Some(path) => files::read_build(&path)?,
+            None => decode_build(&code)?,
+        };
         let mut hasher = DefaultHasher::new();
         (&xml, &gear).hash(&mut hasher);
         let key = hasher.finish();

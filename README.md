@@ -213,8 +213,10 @@ app keeps on disk between runs.
 
 ## Path of Building engine (Build tab)
 
-Paste your build's Path of Building code into the **Build** tab (in PoB: Import/Export Build,
-Generate, Copy; a pobb.in link works too). From then on every item you check gets a
+Plan your build in the Path of Building app as usual, then link it in the **Build** tab: pick
+the build from the list and press Link. Whenever you press Save in PoB, the app notices within
+two seconds and reloads it. (Or paste a PoB build code instead: Import/Export Build, Generate,
+Copy; a pobb.in link works too.) From then on every item you check gets a
 "Path of Building" box with the real change in DPS, life, energy shield, effective HP and the
 biggest hit of each damage type you can survive, with your passive tree, ascendancy, gems and
 configuration all counted. Each profile keeps its own code.
@@ -248,6 +250,11 @@ call is yours. Changes under 1% count as no change.
   older passive trees, PoB's own Windows programs). The first download is about 1,300 files
   and 40 MB, under a minute. Offline, the copy you already have is used. Files live in the
   app's data folder, under `path-of-building`.
+- **The live link** (`src-tauri/src/pob/files.rs`). PoB saves each build as an .xml file in
+  `Documents\Path of Building (PoE2)\Builds`, or wherever its options say (`buildPath` in its
+  `Settings.xml`). The app lists those files, and while one is linked it checks the file's
+  "last modified" date every two seconds; a new date means you saved, so it reloads. It only
+  ever reads the file. If you run a portable copy of PoB, set its Builds folder with "change".
 - **Build codes** are the build's XML, compressed with zlib and written as URL-safe base64.
   `decode_build` reverses that in Rust before PoB sees it.
 

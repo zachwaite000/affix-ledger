@@ -152,3 +152,8 @@ button.right { float: right; }
 .compare.pob { border-color: #5a4a2a; }
 .credit { margin-top: 16px; }
 .credit a { color: #d9b36c; }
+.build h3 { margin: 16px 0 4px; }
+.build details { margin: 14px 0; }
+.build summary { cursor: pointer; color: #c9c3b6; }
+button.link { border: none; background: none; color: #d9b36c; padding: 0; cursor: pointer; text-decoration: underline; font-size: 12px; }
+input.folder { width: 420px; }
