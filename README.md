@@ -362,6 +362,27 @@ storage is included.
 **Help (F1).** Press F1 anywhere in the main window for a card of hotkeys and tab
 summaries. Esc closes it.
 
+## Installer and auto-update
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) on a Windows machine:
+it runs the tests, builds the NSIS installer (`Affix.Ledger_x.y.z_x64-setup.exe`), signs the
+update with the project's private key and publishes a GitHub release with `latest.json`.
+
+When the app starts it fetches `latest.json` from the newest release. If the version is newer
+it shows a banner; nothing downloads until you press **Install and restart**. The download is
+checked against the public key in `tauri.conf.json`, so only builds signed with the matching
+private key are accepted (`src/Updates.tsx`). Settings has a **Check for updates now** button.
+
+Your profiles, settings and Path of Building data live in your user folders, not the install
+folder, so updates keep them.
+
+To release a new version: change `version` in `package.json`, `src-tauri/tauri.conf.json` and
+`src-tauri/Cargo.toml`, commit, then `git tag v0.2.0` and `git push origin v0.2.0`.
+
+The private key and its password are stored only as the repository secrets
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. If they are lost, already
+installed copies cannot accept updates any more and must be reinstalled by hand once.
+
 ## Tests
 
 ```powershell

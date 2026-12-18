@@ -233,3 +233,9 @@ html[data-theme="contrast"] { background: #000; color: #fff; }
 html[data-theme="contrast"] .muted { color: #cfcfcf; }
 html[data-theme="contrast"] .modal { background: #0b0b0b; border-color: #fff; }
 html[data-theme="contrast"] .tabs, html[data-theme="contrast"] .compare, html[data-theme="contrast"] .slot, html[data-theme="contrast"] .tree-wrap { border-color: #bbb; }
+
+/* Update banner */
+.update-banner { margin: 6px 0 4px; padding: 8px 10px; border-radius: 6px; border: 1px solid #4b6b3a; background: rgba(90, 140, 70, 0.12); }
+.update-banner .update-buttons { display: inline-flex; gap: 6px; margin-left: 10px; }
+.good { color: #8fca6a; }
+.bad { color: #e8785a; }

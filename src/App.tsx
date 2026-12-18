@@ -19,6 +19,7 @@ import { LevellingNotes } from "./LevellingNotes";
 import { ReportCard } from "./ReportCard";
 import { SettingsPanel, useSettings } from "./SettingsPanel";
 import { SetupWizard } from "./SetupWizard";
+import { UpdateBanner, UpdateSettings, useUpdates } from "./Updates";
 import { savePrefs, usePrefs } from "./prefs";
 import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
@@ -38,6 +39,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("Evaluate");
   const prefs = usePrefs();
   const [settings, saveSettings] = useSettings();
+  const updates = useUpdates();
 
   // In the desktop app, items captured with the hotkeys also show up here.
   useEffect(() => {
@@ -72,6 +74,7 @@ export default function App() {
         <ProfileBar profile={profile} profiles={profiles} />
       </header>
       {error && <p className="warn">{error}</p>}
+      <UpdateBanner u={updates} />
       <DangerBanner profile={profile} summary={pob.summary} />
 
       <nav className="tabs">
@@ -135,7 +138,9 @@ export default function App() {
           onSave={saveSettings}
           prefs={prefs}
           onRunSetup={() => savePrefs({ setupDone: false })}
-        />
+        >
+          <UpdateSettings u={updates} />
+        </SettingsPanel>
       )}
       {tab !== "Build" && tab !== "Settings" && <EngineStatus status={pobStatus} />}
       {!prefs.setupDone && <SetupWizard profile={profile} keys={settings} onGoTo={(t) => setTab(t as Tab)} />}

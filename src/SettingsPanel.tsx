@@ -63,10 +63,12 @@ export function SettingsPanel({
   onSave,
   prefs,
   onRunSetup,
+  children,
 }: {
   settings: AppSettings;
   onSave: (s: AppSettings) => Promise<void>;
   prefs: Prefs;
+  children?: React.ReactNode;
   onRunSetup: () => void;
 }) {
   const [draft, setDraft] = useState(settings);
@@ -223,6 +225,8 @@ export function SettingsPanel({
           }}
         />
       </p>
+
+      {children}
 
       <h2>Setup</h2>
       <p>
