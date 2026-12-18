@@ -282,6 +282,17 @@ With no build yet, the tab offers a class to start from. If the profile is linke
 file, the tree is read-only until you choose to edit here; your first change then ends the
 link (the PoB file itself is never changed).
 
+**Icons.** Each passive gets a small icon by what it does (life, energy shield, mana, fire,
+cold, lightning, chaos, attack, spell, critical, speed, minion, projectile, area, flask,
+spirit, curse), and attribute passives show S, D or I. Zoomed out, passives become dots in their
+icon's colour, so you can see at a glance where life or fire clusters sit. The equipment
+screen uses the same icon set for its empty slots.
+
+The icons are original, drawn for this app as SVG path data in `src/core/icons.ts`, so there is
+no artwork licence to worry about. `passiveIcon` picks one from the passive's stat text with a
+list of keyword rules; the first matching rule wins, so "minion life" is a minion passive and
+"attack speed" a speed one.
+
 ### How it works
 
 - **Layout.** `AL_tree` in `bridge.lua` reads PoB's processed tree: every passive's position,

@@ -5,6 +5,7 @@
  * (grid-area: helmet, weapon, ...), and the grid template in App.css draws the arrangement,
  * so moving a slot means editing one line of CSS, not the markup.
  */
+import { ICONS, type IconName } from "./core/icons";
 import type { Assessment } from "./core/assess";
 import { slotFor, type Comparison } from "./core/compare";
 import { parseItem } from "./core/parseItem";
@@ -19,21 +20,21 @@ interface SlotDef {
   /** Which of the saved items (rings have two). */
   index: number;
   label: string;
-  /** A simple original glyph for an empty slot. */
-  glyph: string;
+  /** A simple original icon for the slot. */
+  icon: IconName;
 }
 
 const SLOTS: SlotDef[] = [
-  { area: "weapon", slot: "Weapon", index: 0, label: "Weapon", glyph: "╱" },
-  { area: "helmet", slot: "Helmet", index: 0, label: "Helmet", glyph: "◓" },
-  { area: "amulet", slot: "Amulet", index: 0, label: "Amulet", glyph: "◈" },
-  { area: "offhand", slot: "Off Hand", index: 0, label: "Off hand", glyph: "◆" },
-  { area: "ring1", slot: "Ring", index: 0, label: "Ring", glyph: "○" },
-  { area: "body", slot: "Body Armour", index: 0, label: "Body armour", glyph: "▣" },
-  { area: "ring2", slot: "Ring", index: 1, label: "Ring", glyph: "○" },
-  { area: "gloves", slot: "Gloves", index: 0, label: "Gloves", glyph: "◧" },
-  { area: "belt", slot: "Belt", index: 0, label: "Belt", glyph: "▬" },
-  { area: "boots", slot: "Boots", index: 0, label: "Boots", glyph: "◣" },
+  { area: "weapon", slot: "Weapon", index: 0, label: "Weapon", icon: "attack" },
+  { area: "helmet", slot: "Helmet", index: 0, label: "Helmet", icon: "helmet" },
+  { area: "amulet", slot: "Amulet", index: 0, label: "Amulet", icon: "amulet" },
+  { area: "offhand", slot: "Off Hand", index: 0, label: "Off hand", icon: "shield" },
+  { area: "ring1", slot: "Ring", index: 0, label: "Ring", icon: "ring" },
+  { area: "body", slot: "Body Armour", index: 0, label: "Body armour", icon: "body" },
+  { area: "ring2", slot: "Ring", index: 1, label: "Ring", icon: "ring" },
+  { area: "gloves", slot: "Gloves", index: 0, label: "Gloves", icon: "gloves" },
+  { area: "belt", slot: "Belt", index: 0, label: "Belt", icon: "belt" },
+  { area: "boots", slot: "Boots", index: 0, label: "Boots", icon: "boots" },
 ];
 
 export function PaperDoll({
@@ -106,7 +107,7 @@ function Slot({
           {!compact && item.name && <span className="slot-base">{item.baseLine}</span>}
         </>
       ) : (
-        <span className="slot-glyph">{def.glyph}</span>
+        <SlotIcon name={def.icon} />
       )}
       {comparison && (
         <span className="slot-score">
@@ -125,4 +126,13 @@ function Slot({
 
 function sameSlot(candidate: ParsedItem, def: SlotDef): boolean {
   return slotFor(candidate.itemClass) === def.slot;
+}
+
+function SlotIcon({ name }: { name: IconName }) {
+  const icon = ICONS[name];
+  return (
+    <svg className="slot-glyph" viewBox="0 0 24 24" aria-hidden>
+      <path d={icon.d} fillRule={icon.evenOdd ? "evenodd" : "nonzero"} />
+    </svg>
+  );
 }

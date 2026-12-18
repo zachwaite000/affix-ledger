@@ -82,8 +82,8 @@ button:disabled { opacity: 0.5; }
 .slot-label { position: absolute; top: 3px; left: 6px; font-size: 10px; color: #7d786d; text-transform: uppercase; letter-spacing: .04em; }
 .slot-name { font-size: 12px; font-weight: 600; line-height: 1.2; margin-top: 8px; }
 .slot-base { font-size: 11px; color: #9a958a; }
-.slot-glyph { font-size: 22px; color: #3f3a30; margin-top: 6px; }
-.compact .slot-glyph { font-size: 16px; }
+.slot-glyph { width: 26px; height: 26px; fill: #4a4438; margin-top: 6px; }
+.compact .slot-glyph { width: 18px; height: 18px; margin-top: 4px; }
 .compact .slot-name { font-size: 11px; }
 .compact .slot-label { font-size: 9px; }
 .slot-score { position: absolute; bottom: 3px; right: 6px; font-size: 11px; font-weight: 600; }

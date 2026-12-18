@@ -23,6 +23,19 @@ import {
   type TreeSpec,
 } from "./core/tree";
 import { gearForPob } from "./core/pobDiff";
+import { attributeLetter, ICON_COLOURS, ICONS, passiveIcon, type IconName } from "./core/icons";
+
+/** Canvas shapes for the icons, made once. */
+const PATHS = new Map<IconName, Path2D>();
+function iconPath(name: IconName): Path2D {
+  let p = PATHS.get(name);
+  if (!p) {
+    p = new Path2D(ICONS[name].d);
+    PATHS.set(name, p);
+  }
+  return p;
+}
+const ATTRIBUTE_STAT = /to (Strength|Dexterity|Intelligence)$/;
 import { updateProfile, type Profile } from "./store";
 
 interface Preview {
@@ -85,6 +98,21 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
   const byId = useMemo(() => new Map((tree?.nodes ?? []).map((n) => [n.id, n])), [tree]);
   const adj = useMemo(() => (tree ? adjacency(tree) : new Map<number, number[]>()), [tree]);
   const allocated = useMemo(() => new Set(spec?.alloc ?? []), [spec]);
+  // Each passive's icon, worked out once from its stats.
+  const icons = useMemo(() => {
+    const m = new Map<number, IconName | { letter: string; colour: string }>();
+    for (const n of tree?.nodes ?? []) {
+      if (n.kind === "Socket") m.set(n.id, "socket");
+      else if (n.options) continue; // attribute passive: letter of the chosen attribute, drawn live
+      else {
+        const icon = passiveIcon(n.stats);
+        const attr = n.stats?.length === 1 && n.stats[0].match(ATTRIBUTE_STAT);
+        if (icon) m.set(n.id, icon);
+        else if (attr) m.set(n.id, attributeLetter(attr[1]));
+      }
+    }
+    return m;
+  }, [tree]);
   const cls = tree?.classes.find((c) => c.id === spec?.classId);
   const ascendancy = cls?.ascendancies.find((a) => a.id === spec?.ascendClassId)?.name;
   const found = useMemo(() => (tree ? searchTree(tree.nodes, query) : new Set<number>()), [tree, query]);
@@ -184,6 +212,10 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
       } else {
         ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
       }
+      const icon = n.options
+        ? attributeLetter(spec?.attributes[String(n.id)])
+        : icons.get(n.id);
+      const iconColour = typeof icon === "string" ? ICON_COLOURS[icon] : icon?.colour;
       ctx.fillStyle = isAlloc
         ? set === 1
           ? COLOURS.weaponSet1
@@ -192,9 +224,31 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
             : COLOURS.alloc
         : outlined
           ? COLOURS.nodeFill
-          : COLOURS.nodeStroke;
+          : (iconColour ?? COLOURS.nodeStroke);
+      ctx.globalAlpha = !isAlloc && !outlined ? 0.7 : 1;
       ctx.fill();
+      ctx.globalAlpha = 1;
       if (!outlined && !hoverPath.has(n.id) && !found.has(n.id)) continue;
+      // The icon, once the passive is big enough on screen to read it.
+      if (icon && r / px >= 7) {
+        const ink = isAlloc ? "#1a160f" : (iconColour ?? COLOURS.text);
+        if (typeof icon === "string") {
+          const size = r * 1.25;
+          ctx.save();
+          ctx.translate(n.x - size / 2, n.y - size / 2);
+          ctx.scale(size / 24, size / 24);
+          ctx.fillStyle = ink;
+          ctx.fill(iconPath(icon), ICONS[icon].evenOdd ? "evenodd" : "nonzero");
+          ctx.restore();
+        } else {
+          ctx.fillStyle = isAlloc ? ink : icon.colour;
+          ctx.font = `600 ${r * 1.1}px system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(icon.letter, n.x, n.y + r * 0.05);
+          ctx.textBaseline = "alphabetic";
+        }
+      }
       ctx.lineWidth = Math.max(1.5 * px, n.kind === "Keystone" || n.kind === "Notable" ? 8 : 5);
       ctx.strokeStyle =
         hover?.id === n.id && isAlloc
@@ -220,7 +274,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
         ctx.fillText(label, n.x, n.y + r + 13 * px);
       }
     }
-  }, [tree, byId, allocated, spec, hoverPath, hover, found, ascendancy, cls, width, fit]);
+  }, [tree, byId, allocated, icons, spec, hoverPath, hover, found, ascendancy, cls, width, fit]);
 
   useEffect(draw, [draw]);
 
