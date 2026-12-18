@@ -8,28 +8,14 @@
 //! clipboard is only read in the half second after you press the hotkey.
 
 mod pob;
+mod settings;
 
 use std::{thread, time::Duration};
 
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
-
-/// Evaluate the hovered item. Ctrl+D is free in PoE2's default bindings.
-fn evaluate_key() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL), Code::KeyD)
-}
-
-/// Remember the hovered item as what you have equipped in its slot.
-fn equip_key() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD)
-}
-
-/// Add the hovered item to the stash sweep list.
-fn stash_key() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyS)
-}
+use tauri_plugin_global_shortcut::ShortcutState;
 
 /// What the popup should do with the copied text; becomes the event name sent to the page.
 #[derive(Clone, Copy)]
@@ -63,14 +49,19 @@ pub fn run() {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
-                    let action = if *shortcut == evaluate_key() {
-                        Action::Evaluate
-                    } else if *shortcut == equip_key() {
-                        Action::Equip
-                    } else if *shortcut == stash_key() {
-                        Action::Stash
-                    } else {
+                    // Which of your hotkeys was it? (They can be changed in Settings.)
+                    let Some(hotkey) = app.state::<settings::SettingsState>().get().action_for(shortcut) else {
                         return;
+                    };
+                    let action = match hotkey {
+                        settings::Hotkey::Evaluate => Action::Evaluate,
+                        settings::Hotkey::Equip => Action::Equip,
+                        settings::Hotkey::Stash => Action::Stash,
+                        settings::Hotkey::Quick => {
+                            // Vendor/loot mode: no item to copy, just tell the windows.
+                            let _ = app.emit("toggle-quick-mode", ());
+                            return;
+                        }
                     };
                     // Work off the hotkey thread so Windows isn't kept waiting.
                     let app = app.clone();
@@ -88,14 +79,22 @@ pub fn run() {
             pob::pob_tree,
             pob::pob_spec,
             pob::pob_tree_action,
-            pob::pob_preview
+            pob::pob_preview,
+            settings::get_settings,
+            settings::save_settings
         ])
         .setup(|app| {
             let engine = pob::Pob::start(app.handle())?;
             app.manage(engine);
-            app.global_shortcut().register(evaluate_key())?;
-            app.global_shortcut().register(equip_key())?;
-            app.global_shortcut().register(stash_key())?;
+            let settings = settings::SettingsState::load(app.handle())?;
+            let current = settings.get();
+            app.manage(settings);
+            // A hotkey another program already holds shouldn't stop the app from starting;
+            // the Settings page shows the problem and lets you pick another.
+            if let Err(e) = settings::register(app.handle(), &current) {
+                eprintln!("{e}");
+            }
+            settings::apply_popup_size(app.handle(), &current);
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -140,8 +139,22 @@ fn capture_and_show(app: &AppHandle, action: Action) {
     // 6. Hand the text to both windows (the main window keeps the equipped list up to date),
     //    then show the popup beside the mouse.
     let _ = app.emit(action.event(), text);
+    let position = app.state::<settings::SettingsState>().get().popup_position;
     if let Some(popup) = app.get_webview_window("overlay") {
-        if let Ok(cursor) = app.cursor_position() {
+        if position != "cursor" {
+            // Fixed corner of the screen the mouse is on.
+            if let Ok(cursor) = app.cursor_position() {
+                if let Ok(Some(monitor)) = app.monitor_from_point(cursor.x, cursor.y) {
+                    let size = popup.outer_size().unwrap_or_default();
+                    let x = if position == "top-left" {
+                        monitor.position().x + 16
+                    } else {
+                        monitor.position().x + monitor.size().width as i32 - size.width as i32 - 16
+                    };
+                    let _ = popup.set_position(PhysicalPosition::new(x, monitor.position().y + 16));
+                }
+            }
+        } else if let Ok(cursor) = app.cursor_position() {
             let size = popup.outer_size().unwrap_or_default();
             let (mut x, mut y) = (cursor.x as i32 + 24, cursor.y as i32 - 40);
             // Keep the popup on the screen the mouse is on.

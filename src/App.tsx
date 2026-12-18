@@ -12,6 +12,14 @@ import { LootFilterPanel } from "./LootFilterPanel";
 import { PlannerPanel } from "./PlannerPanel";
 import { pobUsable, usePobBuild, usePobCompare, usePobStatus } from "./pob";
 import { TreePanel } from "./TreePanel";
+import { CraftPanel } from "./CraftPanel";
+import { DangerBanner } from "./DangerBanner";
+import { HelpOverlay } from "./HelpOverlay";
+import { LevellingNotes } from "./LevellingNotes";
+import { ReportCard } from "./ReportCard";
+import { SettingsPanel, useSettings } from "./SettingsPanel";
+import { SetupWizard } from "./SetupWizard";
+import { savePrefs, usePrefs } from "./prefs";
 import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
 import { ShoppingList } from "./ShoppingList";
@@ -20,7 +28,7 @@ import { addToStash, useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
-const TABS = ["Evaluate", "Gear", "Build", "Tree", "Planner", "Stash", "Loot filter"] as const;
+const TABS = ["Evaluate", "Gear", "Build", "Tree", "Defences", "Craft", "Planner", "Stash", "Loot filter", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -28,6 +36,8 @@ export default function App() {
   const { profile, profiles } = useStore();
   const [text, setText] = useState("");
   const [tab, setTab] = useState<Tab>("Evaluate");
+  const prefs = usePrefs();
+  const [settings, saveSettings] = useSettings();
 
   // In the desktop app, items captured with the hotkeys also show up here.
   useEffect(() => {
@@ -62,6 +72,7 @@ export default function App() {
         <ProfileBar profile={profile} profiles={profiles} />
       </header>
       {error && <p className="warn">{error}</p>}
+      <DangerBanner profile={profile} summary={pob.summary} />
 
       <nav className="tabs">
         {TABS.map((t) => (
@@ -86,6 +97,7 @@ export default function App() {
               <button onClick={() => addToStash(text)}>Add to stash sweep</button>
             </p>
           )}
+          {result.ev && <LevellingNotes item={result.ev.item} profile={profile} summary={pob.summary} />}
           {result.ev && pob.summary && <PobImpact result={pobResult} />}
           {result.ev && <ComparisonView item={result.ev.item} assessments={assessments} />}
           {result.ev && <EvaluationView ev={result.ev} />}
@@ -115,7 +127,19 @@ export default function App() {
         />
       )}
       {tab === "Tree" && <TreePanel key={profile.id} profile={profile} summary={pob.summary} ready={pobUsable(pobStatus)} />}
-      {tab !== "Build" && <EngineStatus status={pobStatus} />}
+      {tab === "Defences" && <ReportCard profile={profile} summary={pob.summary} />}
+      {tab === "Craft" && data && <CraftPanel profile={profile} data={data} />}
+      {tab === "Settings" && (
+        <SettingsPanel
+          settings={settings}
+          onSave={saveSettings}
+          prefs={prefs}
+          onRunSetup={() => savePrefs({ setupDone: false })}
+        />
+      )}
+      {tab !== "Build" && tab !== "Settings" && <EngineStatus status={pobStatus} />}
+      {!prefs.setupDone && <SetupWizard profile={profile} keys={settings} onGoTo={(t) => setTab(t as Tab)} />}
+      <HelpOverlay keys={settings} />
       {tab === "Planner" && <PlannerPanel profile={profile} />}
       {tab === "Loot filter" && data && <LootFilterPanel profile={profile} data={data} />}
       {tab === "Stash" && data && (
@@ -130,7 +154,7 @@ export default function App() {
       )}
 
       <footer className="muted small">
-        Personal tool. Not affiliated with or endorsed by Grinding Gear Games. Build calculations by Path of Building
+        Press F1 for help. Personal tool. Not affiliated with or endorsed by Grinding Gear Games. Build calculations by Path of Building
         Community (MIT licence).
       </footer>
     </main>

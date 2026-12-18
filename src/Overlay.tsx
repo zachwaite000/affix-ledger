@@ -14,6 +14,11 @@ import { EvaluationView } from "./EvaluationView";
 import { PaperDoll } from "./PaperDoll";
 import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
 import { PobImpact } from "./PobImpact";
+import { quickVerdict } from "./core/explain";
+import { pobVerdict } from "./core/pobDiff";
+import { DangerBanner } from "./DangerBanner";
+import { LevellingNotes } from "./LevellingNotes";
+import { loadPrefs, savePrefs, usePrefs } from "./prefs";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
@@ -23,6 +28,9 @@ export default function Overlay() {
   const [text, setText] = useState<string | null>(null);
   /** Set when the last hotkey was Ctrl+Shift+D: which slot the item was saved to. */
   const [savedSlot, setSavedSlot] = useState<string | null>(null);
+  /** A short message shown alone, e.g. "Vendor/loot mode on". */
+  const [notice, setNotice] = useState<string | null>(null);
+  const prefs = usePrefs();
 
   useEffect(() => {
     const win = getCurrentWindow();
@@ -33,13 +41,24 @@ export default function Overlay() {
     const unlisten = Promise.all([
       listen<string>("item-copied", (e) => {
         setSavedSlot(null);
+        setNotice(null);
         setText(e.payload);
       }),
+      // The vendor/loot mode hotkey: flip the mode and say so briefly.
+      listen("toggle-quick-mode", () => {
+        const on = !loadPrefs().quickMode;
+        savePrefs({ quickMode: on });
+        setNotice(on ? "Vendor/loot mode ON: quick verdicts only." : "Vendor/loot mode OFF: full details.");
+        void win.show();
+        setTimeout(hide, 1400);
+      }),
       listen<string>("item-stashed", (e) => {
+        setNotice(null);
         setSavedSlot(`stash:${addToStash(e.payload)}`);
         setText(e.payload);
       }),
       listen<string>("item-equipped", (e) => {
+        setNotice(null);
         setSavedSlot(equipItem(e.payload) ?? "none");
         setText(e.payload);
       }),
@@ -70,8 +89,40 @@ export default function Overlay() {
   const pob = usePobBuild(profile, pobStatus);
   const pobResult = usePobCompare(result.ev && !savedSlot ? (text ?? undefined) : undefined, pob.summary);
 
+  // Vendor/loot mode: one big answer, and the popup closes itself when it's a "no".
+  const quick = prefs.quickMode && result.ev && !savedSlot && !notice;
+  const verdict = quick ? quickVerdict(assessments, pob.summary ? pobResult : undefined, pobVerdict) : undefined;
+  const waitingForPob = quick && pob.summary && !pobResult;
+  useEffect(() => {
+    if (!verdict || waitingForPob || verdict.upgrade) return;
+    const timer = setTimeout(() => void getCurrentWindow().hide(), 1200);
+    return () => clearTimeout(timer);
+  }, [verdict?.text, verdict?.upgrade, waitingForPob, text]);
+
+  if (notice) {
+    return (
+      <main className="overlay" data-tauri-drag-region>
+        <p className="quick-verdict">{notice}</p>
+      </main>
+    );
+  }
+
+  if (quick && verdict && result.ev) {
+    return (
+      <main className="overlay" data-tauri-drag-region>
+        <p className={`quick-verdict ${waitingForPob ? "" : verdict.upgrade ? "yes" : "no"}`}>
+          {waitingForPob ? "Checking…" : verdict.text}
+        </p>
+        <p className="muted">{result.ev.item.name ?? result.ev.item.baseLine}</p>
+        {verdict.upgrade && !waitingForPob && <ComparisonView item={result.ev.item} assessments={assessments} />}
+        <p className="muted small hint">Vendor/loot mode. Esc to close.</p>
+      </main>
+    );
+  }
+
   return (
     <main className="overlay" data-tauri-drag-region>
+      <DangerBanner profile={profile} summary={pob.summary} compact />
       {error && <p className="warn">{error}</p>}
       {result.error && <p className="warn">{result.error}</p>}
       {savedSlot && (
@@ -91,6 +142,7 @@ export default function Overlay() {
           compact
         />
       )}
+      {result.ev && !savedSlot && <LevellingNotes item={result.ev.item} profile={profile} summary={pob.summary} />}
       {result.ev && !savedSlot && pob.summary && <PobImpact result={pobResult} compact />}
       {result.ev && !savedSlot && <ComparisonView item={result.ev.item} assessments={assessments} />}
       {result.ev ? <EvaluationView ev={result.ev} compact /> : <p className="muted">Waiting for an item…</p>}

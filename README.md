@@ -314,6 +314,54 @@ list of keyword rules; the first matching rule wins, so "minion life" is a minio
   build code (`encode_build`) for the profile, and remembers that it already holds that build
   so nothing is reloaded.
 
+## Hardcore helpers (milestone 11)
+
+**Setup wizard.** The first launch walks through six short steps: name the profile, pick
+what the character mostly does (melee, ranged, caster or minions), choose where you are in
+the game, link a Path of Building build or start one on the Tree tab, and learn the gear
+capture keys. The build type fills in *starter stat weights* (`src/core/presets.ts`), so
+comparisons make sense before you have tuned anything. Settings can run it again.
+
+**Plain-English "why".** Every comparison, and the Path of Building impact box, now ends
+with one sentence such as "Better: you'd gain 37 to maximum life, even though you'd lose 5%
+increased movement speed." It is built from the biggest weighted gain and the biggest loss
+(`src/core/explain.ts`).
+
+**Danger check.** The banner under the header compares you with careful Hardcore targets for
+the area you pick: elemental and chaos resistance, life plus energy shield, and the lowest
+max hit from Path of Building. The targets in `src/core/danger.ts` are rules of thumb, not
+official numbers. The popup shows a one-line version, so you see it before you equip anything.
+
+**Defence report card (Defences tab).** Grades A to F for each defence, and suggests the
+single item in your stash sweep list that helps most without pushing another resistance
+below the cap or costing more than 20 life (`src/core/report.ts`).
+
+**Vendor/loot mode (Ctrl+Shift+Q).** The popup shows only a large "Upgrade" or "Not an
+upgrade", and closes itself after a moment when the answer is no. Press the key again to
+return to full details.
+
+**Levelling helper.** While your stage is in the campaign, the Evaluate tab and popup point
+out weapon damage per second, movement speed on boots, and resistances that matter for the
+next act (`src/core/levelling.ts`). It hides itself once you reach maps.
+
+**Craft with what I have (Craft tab).** Type how many of each currency you hold. The app
+checks every equipped item and stash sweep item and lists the best step you can afford for
+each, with the chance it rolls something you value. Mods are treated as equally likely,
+because GGG does not publish the real weights.
+
+**Settings tab.** Rebind the four hotkeys (click a box, press the combination), change the
+popup size and where it appears, choose a theme (Ember, Slate or High contrast) and a text
+size. Hotkeys are saved in `settings.json` in the app's config folder and re-registered at
+once; if a combination is taken by another program the old keys are put back
+(`src-tauri/src/settings.rs`).
+
+**Backup.** Settings can save every profile, gear capture, stash list, build link, tree and
+weight into one `.json` file, and restore it later. Only the app's own `affix-ledger*`
+storage is included.
+
+**Help (F1).** Press F1 anywhere in the main window for a card of hotkeys and tab
+summaries. Esc closes it.
+
 ## Tests
 
 ```powershell

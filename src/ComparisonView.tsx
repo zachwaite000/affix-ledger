@@ -1,5 +1,6 @@
 import { slotFor } from "./core/compare";
 import type { Assessment } from "./core/assess";
+import { explainAssessment } from "./core/explain";
 import type { ParsedItem } from "./core/types";
 
 /** "Compared with what you're wearing": one block per equipped item in the same slot. */
@@ -44,6 +45,7 @@ export function ComparisonView({ item, assessments }: { item: ParsedItem; assess
                 {c.score})
               </span>
             </p>
+            <p className="why">{explainAssessment(a)}</p>
             {a.warnings.map((w) => (
               <p key={w} className="danger">
                 ⚠ {w}

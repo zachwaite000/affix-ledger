@@ -29,6 +29,12 @@ export interface Profile {
   pobCode: string;
   /** Path of Building build file linked to this profile (reloaded whenever PoB saves it); "" for none. */
   pobFile: string;
+  /** The build type picked in the setup wizard (sets the starter weights). */
+  buildType?: string;
+  /** Currency you hold, for "craft with what I have". */
+  wallet: Record<string, number>;
+  /** The area the danger check is for. */
+  area: string;
   /** Put the gear you captured with Ctrl+Shift+D over the gear saved in the PoB build. */
   pobUseCaptured: boolean;
 }
@@ -52,6 +58,8 @@ export function newProfile(name: string): Profile {
     stash: [],
     pobCode: "",
     pobFile: "",
+    wallet: {},
+    area: "act1",
     pobUseCaptured: true,
   };
 }
@@ -127,6 +135,28 @@ export function addToStash(text: string): number {
     n = p.stash.length;
   });
   return n;
+}
+
+/** Everything the app keeps, as one JSON text, for backups. */
+export function exportAll(): string {
+  const data: Record<string, string> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)!;
+    if (k.startsWith("affix-ledger")) data[k] = localStorage.getItem(k)!;
+  }
+  return JSON.stringify({ app: "affix-ledger", version: 1, savedAt: new Date().toISOString(), data }, null, 2);
+}
+
+/** Restores a backup made by exportAll. Returns how many profiles it held. */
+export function importAll(text: string): number {
+  const parsed = JSON.parse(text) as { app?: string; data?: Record<string, string> };
+  if (parsed.app !== "affix-ledger" || !parsed.data) throw new Error("That file isn't an Affix Ledger backup.");
+  const store = parsed.data[KEY];
+  if (!store) throw new Error("That backup has no profiles in it.");
+  const profiles = (JSON.parse(store) as Store).profiles.length;
+  for (const [k, v] of Object.entries(parsed.data)) if (k.startsWith("affix-ledger")) localStorage.setItem(k, v);
+  window.dispatchEvent(new Event("affix-ledger-storage"));
+  return profiles;
 }
 
 export const saveWeights = (w: Weights) => updateProfile((p) => (p.weights = w));

@@ -1,3 +1,4 @@
+import { explainPob } from "./core/explain";
 import { changes, fmt, pobVerdict, type PobComparison, type PobVerdict } from "./core/pobDiff";
 
 const VERDICT_TEXT: Record<PobVerdict, string> = {
@@ -39,6 +40,7 @@ export function PobImpact({ result, compact }: { result?: PobComparison; compact
                 {s.replacing ? `, replacing ${s.replacing}` : " (empty now)"}
               </span>
             </p>
+            <p className="why">{explainPob(result.before, s.after, result.labels, verdict)}</p>
             {rows.length === 0 ? (
               <p className="muted small">No stat changes.</p>
             ) : (
