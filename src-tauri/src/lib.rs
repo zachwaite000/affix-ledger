@@ -84,7 +84,11 @@ pub fn run() {
             pob::pob_compare,
             pob::pob_builds_folder,
             pob::pob_list_builds,
-            pob::pob_file_modified
+            pob::pob_file_modified,
+            pob::pob_tree,
+            pob::pob_spec,
+            pob::pob_tree_action,
+            pob::pob_preview
         ])
         .setup(|app| {
             let engine = pob::Pob::start(app.handle())?;

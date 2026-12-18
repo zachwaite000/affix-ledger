@@ -46,7 +46,7 @@ pub struct Status {
 }
 
 /// One captured item to place over the build's gear, in PoB's slot naming.
-#[derive(Deserialize, Hash)]
+#[derive(Clone, Deserialize, Hash)]
 pub struct GearItem {
     pub slot: String,
     pub text: String,
@@ -66,6 +66,10 @@ struct Engine {
     lua: Option<Lua>,
     /// Fingerprint of the last build + gear we loaded, and the summary it produced.
     loaded: Option<(u64, String)>,
+    /// The captured gear placed over the build in that load.
+    gear: Vec<GearItem>,
+    /// The passive tree's layout (it only changes when PoB updates).
+    tree: Option<String>,
 }
 
 impl Engine {
@@ -109,7 +113,7 @@ impl Pob {
             // PoB's calculations recurse deeply; give the thread plenty of stack.
             .stack_size(64 * 1024 * 1024)
             .spawn(move || {
-                let mut engine = Engine { dir: engine_dir, lua: None, loaded: None };
+                let mut engine = Engine { dir: engine_dir, lua: None, loaded: None, gear: Vec::new(), tree: None };
                 for job in rx {
                     job(&mut engine);
                 }
@@ -162,6 +166,7 @@ impl Pob {
                 let _ = jobs.send(Box::new(|engine: &mut Engine| {
                     engine.lua = None;
                     engine.loaded = None;
+                    engine.tree = None;
                 }));
             }
             Pob::set_status(&app, &status, |s| {
@@ -248,6 +253,22 @@ fn decode_build(input: &str) -> Result<String, String> {
     Ok(xml)
 }
 
+/// Identifies a build + gear combination, so loading the same one twice can be skipped.
+fn build_key(xml: &String, gear: &Vec<GearItem>) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (xml, gear).hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Turns build XML into a PoB build code: zlib compression, then URL-safe base64.
+/// (The reverse of `decode_build`, and what PoB's own Export button produces.)
+fn encode_build(xml: &str) -> Result<String, String> {
+    use std::io::Write;
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    z.write_all(xml.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(base64::engine::general_purpose::URL_SAFE.encode(z.finish().map_err(|e| e.to_string())?))
+}
+
 /// Runs a job on the engine thread and waits for its answer. Blocks, so call it from a
 /// background thread (`spawn_blocking`), never from the window's own thread.
 fn run<T: Send + 'static>(jobs: &mpsc::Sender<Job>, job: impl FnOnce(&mut Engine) -> T + Send + 'static) -> Result<T, String> {
@@ -313,9 +334,7 @@ pub async fn pob_load(
             Some(path) => files::read_build(&path)?,
             None => decode_build(&code)?,
         };
-        let mut hasher = DefaultHasher::new();
-        (&xml, &gear).hash(&mut hasher);
-        let key = hasher.finish();
+        let key = build_key(&xml, &gear);
         let gear_json = serde_json::to_string(
             &gear.iter().map(|g| serde_json::json!({ "slot": g.slot, "text": g.text })).collect::<Vec<_>>(),
         )
@@ -328,6 +347,7 @@ pub async fn pob_load(
             }
             let summary = engine.call("AL_load", (xml, gear_json))?;
             engine.loaded = Some((key, summary.clone()));
+            engine.gear = gear;
             Ok(summary)
         })?
     })
@@ -346,6 +366,95 @@ pub async fn pob_compare(pob: State<'_, Pob>, item: String) -> Result<serde_json
                 return Err("No build loaded".to_string());
             }
             engine.call("AL_compare", item)
+        })?
+    })
+    .await?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+/// The passive tree's layout: every passive's position, name and stats, and the lines between them.
+#[tauri::command]
+pub async fn pob_tree(pob: State<'_, Pob>) -> Result<serde_json::Value, String> {
+    pob.ready()?;
+    let jobs = pob.sender();
+    let text = blocking(move || {
+        run(&jobs, |engine| {
+            if engine.loaded.is_none() {
+                return Err("No build loaded".to_string());
+            }
+            if engine.tree.is_none() {
+                engine.tree = Some(engine.call("AL_tree", ())?);
+            }
+            Ok(engine.tree.clone().unwrap())
+        })?
+    })
+    .await?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+/// Which passives are allocated now, and the points spent.
+#[tauri::command]
+pub async fn pob_spec(pob: State<'_, Pob>) -> Result<serde_json::Value, String> {
+    pob.ready()?;
+    let jobs = pob.sender();
+    let text = blocking(move || {
+        run(&jobs, |engine| {
+            if engine.loaded.is_none() {
+                return Err("No build loaded".to_string());
+            }
+            engine.call("AL_spec", ())
+        })?
+    })
+    .await?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+/// Changes the tree through PoB's own rules. `action` is "alloc", "dealloc", "class",
+/// "ascendancy" or "reset". Returns the new tree state, the build summary, and the build as a
+/// PoB code for the profile to keep.
+#[tauri::command]
+pub async fn pob_tree_action(
+    pob: State<'_, Pob>,
+    action: String,
+    id: Option<i64>,
+    attribute: Option<i64>,
+    weapon_set: Option<i64>,
+) -> Result<serde_json::Value, String> {
+    pob.ready()?;
+    let jobs = pob.sender();
+    blocking(move || {
+        run(&jobs, move |engine| {
+            if engine.loaded.is_none() {
+                return Err("No build loaded".to_string());
+            }
+            let text = engine.call("AL_treeAction", (action, id, attribute, weapon_set))?;
+            let mut result: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            let xml = result["xml"].as_str().unwrap_or_default().to_string();
+            let code = encode_build(&xml)?;
+            // The engine already holds this build, so when the window saves the new code and
+            // asks to load it, the engine can answer from memory instead of reloading.
+            let summary = serde_json::to_string(&result["summary"]).map_err(|e| e.to_string())?;
+            engine.loaded = Some((build_key(&xml, &engine.gear), summary));
+            let obj = result.as_object_mut().unwrap();
+            obj.remove("xml");
+            obj.insert("code".into(), code.into());
+            Ok(result)
+        })?
+    })
+    .await
+}
+
+/// What allocating (or refunding) one passive would change, for the hover box.
+#[tauri::command]
+pub async fn pob_preview(pob: State<'_, Pob>, id: i64) -> Result<serde_json::Value, String> {
+    pob.ready()?;
+    let jobs = pob.sender();
+    let text = blocking(move || {
+        run(&jobs, move |engine| {
+            if engine.loaded.is_none() {
+                return Err("No build loaded".to_string());
+            }
+            engine.call("AL_preview", id)
         })?
     })
     .await?;
@@ -371,6 +480,8 @@ mod tests {
         assert_eq!(decode_build(xml).unwrap(), xml);
         assert_eq!(decode_build("").unwrap(), "");
         assert!(decode_build("not a code!").is_err());
+        // Our own encoder round-trips exactly, so a saved build matches what the engine holds.
+        assert_eq!(decode_build(&encode_build(xml).unwrap()).unwrap(), xml);
     }
 
     /// The whole path with the real Path of Building: download, start, load a build, compare.
@@ -387,7 +498,7 @@ mod tests {
         assert!(matches!(update::update(&dir, &|_, _| {}).unwrap(), update::Outcome::UpToDate(_)));
 
         let fixture = |name: &str| std::fs::read_to_string(format!("../src/core/__fixtures__/{name}")).unwrap();
-        let mut engine = Engine { dir, lua: None, loaded: None };
+        let mut engine = Engine { dir, lua: None, loaded: None, gear: Vec::new(), tree: None };
         let gear = serde_json::json!([
             { "slot": "Weapon 1", "text": fixture("rare-weapon-hybrid.txt") },
             { "slot": "Body Armour", "text": fixture("rare-body-advanced.txt") },
@@ -420,12 +531,35 @@ mod tests {
         update::update(&dir, &|_, _| {}).unwrap();
         let code = encode(include_str!("test-build.xml"));
         let xml = decode_build(&code).unwrap();
-        let mut engine = Engine { dir, lua: None, loaded: None };
+        let mut engine = Engine { dir, lua: None, loaded: None, gear: Vec::new(), tree: None };
         let summary: serde_json::Value =
             serde_json::from_str(&engine.call("AL_load", (xml, "[]".to_string())).unwrap()).unwrap();
         assert_eq!(summary["level"], 80);
         assert_eq!(summary["className"], "Witch");
         // Life comes mostly from the tree: without its passives a level 80 Witch has far less.
         assert_eq!(summary["stats"]["Life"].as_f64().unwrap().round(), 1274.0);
+
+        // The tree: layout, then allocate the nearest notable and refund it again.
+        let tree: serde_json::Value = serde_json::from_str(&engine.call("AL_tree", ()).unwrap()).unwrap();
+        assert!(tree["nodes"].as_array().unwrap().len() > 4000);
+        assert_eq!(tree["classes"].as_array().unwrap().len(), 10);
+        let spec: serde_json::Value = serde_json::from_str(&engine.call("AL_spec", ()).unwrap()).unwrap();
+        let before = spec["alloc"].as_array().unwrap().len();
+        let attr = tree["nodes"].as_array().unwrap().iter().find(|n| n["options"].is_array()).unwrap()["id"].as_i64().unwrap();
+        let preview: serde_json::Value = serde_json::from_str(&engine.call("AL_preview", attr).unwrap()).unwrap();
+        assert!(preview["count"].as_i64().unwrap() >= 1);
+        let done: serde_json::Value = serde_json::from_str(
+            &engine.call("AL_treeAction", ("alloc", attr, Some(2), Some(0))).unwrap(),
+        )
+        .unwrap();
+        let after = done["spec"]["alloc"].as_array().unwrap().len();
+        assert!(after > before, "allocating should add the passive and its path");
+        assert_eq!(done["spec"]["attributes"][attr.to_string()], "Dexterity");
+        // The saved build round-trips through a PoB code.
+        let xml = done["xml"].as_str().unwrap();
+        assert_eq!(decode_build(&encode_build(xml).unwrap()).unwrap(), xml);
+        let undone: serde_json::Value =
+            serde_json::from_str(&engine.call("AL_treeAction", ("dealloc", attr)).unwrap()).unwrap();
+        assert!(undone["spec"]["alloc"].as_array().unwrap().len() < after);
     }
 }

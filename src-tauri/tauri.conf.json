@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "Affix Ledger",
-        "width": 1000,
-        "height": 800,
+        "width": 1280,
+        "height": 900,
         "label": "main"
       },
       {

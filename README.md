@@ -267,6 +267,42 @@ cargo test -- --ignored end_to_end
 cargo test -- --ignored build_code
 ```
 
+## Passive tree (Tree tab)
+
+The whole passive tree, drawn by the app in its own style (none of GGG's artwork is used).
+Choose a class and ascendancy, then click passives: a click takes the passive and the path to
+it, a click on a taken passive refunds it and everything that depends on it. Attribute passives
+ask which attribute. "Spend" switches between normal points and weapon-set points. Hover any
+passive to see its stats and, from Path of Building, exactly what taking or refunding it would
+do to your DPS, life, effective HP, max hits and resistances. Search highlights matching
+passives. Each change is saved to the profile as a build code; "Copy build code" takes it back
+into Path of Building for gems, items and configuration.
+
+With no build yet, the tab offers a class to start from. If the profile is linked to a PoB
+file, the tree is read-only until you choose to edit here; your first change then ends the
+link (the PoB file itself is never changed).
+
+### How it works
+
+- **Layout.** `AL_tree` in `bridge.lua` reads PoB's processed tree: every passive's position,
+  name, type and stats, and the connections between them, including the curved ones (two
+  passives on the same circle, with its centre and radius). The data keeps ascendancies far from
+  the tree; `placeAscendancies` (`src/core/tree.ts`) moves the chosen one into the open centre,
+  as in game.
+- **Drawing.** `TreePanel.tsx` paints it on a `<canvas>`, a blank bitmap the code draws on.
+  That is much faster than one page element per passive (about 5,000 of them). Panning and
+  zooming change a scale and an offset and repaint. Zoomed out, small passives become dots so
+  the shape of the tree stays readable.
+- **Rules.** Clicks go to `AL_treeAction`, which calls PoB's own `AllocNode` / `DeallocNode`,
+  `SelectClass`, `SelectAscendClass` and `SwitchAttributeNode`. The app never decides what is
+  allowed; PoB does. The green path shown while hovering is only a quick guess for the eye
+  (`guessPath`, a breadth-first search); the click uses PoB's real path.
+- **Previews** use PoB's calculator with `addNodes` / `removeNodes`, the same as PoB's own
+  passive tooltips.
+- **Saving.** After each change the engine saves the build as XML; Rust compresses it into a
+  build code (`encode_build`) for the profile, and remembers that it already holds that build
+  so nothing is reloaded.
+
 ## Tests
 
 ```powershell

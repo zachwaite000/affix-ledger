@@ -198,7 +198,17 @@ function AL_load(xml, gearJson)
 		local slot = build.itemsTab.slots[g.slot]
 		local item = slot and parseItem(g.text)
 		if item then
-			build.itemsTab:AddItem(item, true)
+			-- A build saved from this app already holds your captured items: reuse an identical
+			-- one rather than adding another copy each time.
+			local existing
+			for _, other in pairs(build.itemsTab.items) do
+				if other.raw == item.raw then existing = other break end
+			end
+			if existing then
+				item = existing
+			else
+				build.itemsTab:AddItem(item, true)
+			end
 			slot:SetSelItemId(item.id)
 			replaced[#replaced + 1] = g.slot
 		else
@@ -237,4 +247,148 @@ function AL_compare(text)
 	end
 	table.sort(results, function(a, b) return a.slot < b.slot end)
 	return json.encode({ before = before, slots = results, labels = labels() })
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The passive tree. The app draws the tree itself; these functions give it the layout and let
+-- it allocate and refund passives through PoB's own rules (pathing, ascendancy points,
+-- attribute choices, weapon-set points), so the result is exactly what PoB would do.
+
+local function round(n) return math.floor(n * 10 + 0.5) / 10 end
+
+--- The whole tree's layout, sent once: classes, passives and the lines between them.
+function AL_tree()
+	local tree = build.spec.tree
+	local nodes, edges, seen = {}, {}, {}
+	for id, node in pairs(tree.nodes) do
+		if node.x and node.type ~= "OnlyImage" and node.group then
+			local n = {
+				id = id,
+				x = round(node.x),
+				y = round(node.y),
+				name = node.dn or node.name,
+				kind = node.type,
+				stats = node.sd,
+				asc = node.ascendancyName,
+			}
+			if node.isAttribute and node.options then
+				n.options = {}
+				for i, option in ipairs(node.options) do n.options[i] = option.dn or option.name end
+			end
+			if node.classesStart then n.classStart = node.classesStart end
+			nodes[#nodes + 1] = n
+			for _, connection in pairs(node.connections or {}) do
+				local other = tree.nodes[connection.id]
+				-- The same lines PoB itself draws (see PassiveTree:BuildConnector).
+				-- A connection can be listed on one passive or on both; draw it once.
+				local key = math.min(id, connection.id) .. ":" .. math.max(id, connection.id)
+				if other and other.x and other.group and not seen[key]
+					and other.type ~= "OnlyImage" and node.ascendancyName == other.ascendancyName
+					and not node.classesStart and not other.classesStart then
+					seen[key] = true
+					local edge = { id, connection.id }
+					local orbit = math.abs(connection.orbit or 0)
+					local r = orbit ~= 0 and tree.orbitRadii[orbit + 1]
+					if r then
+						r = r * tree.scaleImage
+						local dx, dy = other.x - node.x, other.y - node.y
+						local dist = math.sqrt(dx * dx + dy * dy)
+						if dist < r * 2 and dist > 0 then
+							-- Curved line: the two nodes sit on a circle of radius r around (cx, cy).
+							local perp = math.sqrt(r * r - dist * dist / 4) * (connection.orbit > 0 and 1 or -1)
+							edge[3] = round(node.x + dx / 2 + perp * (dy / dist))
+							edge[4] = round(node.y + dy / 2 - perp * (dx / dist))
+							edge[5] = round(r)
+						end
+					end
+					edges[#edges + 1] = edge
+				end
+			end
+		end
+	end
+	local classes = {}
+	for classId, class in pairs(tree.classes) do
+		local ascs = {}
+		for ascId, asc in pairs(class.classes or {}) do
+			if ascId ~= 0 then ascs[#ascs + 1] = { id = ascId, name = asc.name } end
+		end
+		table.sort(ascs, function(a, b) return a.id < b.id end)
+		classes[#classes + 1] = { id = classId, name = class.name, ascendancies = ascs, start = class.startNodeId }
+	end
+	table.sort(classes, function(a, b) return a.id < b.id end)
+	return json.encode({ nodes = nodes, edges = edges, classes = classes })
+end
+
+--- What you have allocated now.
+local function specState()
+	local spec = build.spec
+	local alloc, modes, attrs = {}, {}, {}
+	for id, node in pairs(spec.allocNodes) do
+		alloc[#alloc + 1] = id
+		if (node.allocMode or 0) > 0 then modes[tostring(id)] = node.allocMode end
+		if node.isAttribute and spec.hashOverrides[id] then attrs[tostring(id)] = spec.hashOverrides[id].dn end
+	end
+	table.sort(alloc)
+	local used, ascUsed, _, _, ws1, ws2 = spec:CountAllocNodes()
+	local extra = build.calcsTab.mainOutput and build.calcsTab.mainOutput.ExtraPoints or 0
+	return {
+		classId = spec.curClassId,
+		ascendClassId = spec.curAscendClassId or 0,
+		alloc = alloc,
+		weaponSet = modes,
+		attributes = attrs,
+		points = { used = used - math.max(ws1 or 0, ws2 or 0), max = 99 + (build.maxWeaponSets or 0) + extra,
+			ascendancy = ascUsed, ascendancyMax = 8, weaponSet1 = ws1, weaponSet2 = ws2 },
+	}
+end
+
+function AL_spec()
+	return json.encode(specState())
+end
+
+--- Changes the tree. action is "alloc", "dealloc", "class", "ascendancy" or "reset".
+--- For "alloc": attribute is the option number for attribute passives (1 = first), and
+--- weaponSet is 0 for normal points or 1/2 for weapon-set points.
+--- Returns the new tree state, the build summary, and the build's XML for saving.
+function AL_treeAction(action, id, attribute, weaponSet)
+	local spec = build.spec
+	local node = id and spec.nodes[id]
+	if action == "alloc" and node and not node.alloc and node.path then
+		local before = spec.allocMode
+		if not node.ascendancyName then spec.allocMode = weaponSet or 0 end
+		if node.isAttribute then
+			-- PoB re-applies spec.attributeIndex to every attribute passive on the path.
+			spec.attributeIndex = attribute or 1
+			spec:SwitchAttributeNode(node.id, attribute or 1)
+		end
+		spec:AllocNode(node)
+		spec.allocMode = before
+	elseif action == "dealloc" and node and node.alloc then
+		if node.isAttribute then spec.hashOverrides[node.id] = nil end
+		spec:DeallocNode(node)
+	elseif action == "class" and id and spec.tree.classes[id] then
+		spec:SelectClass(id)
+	elseif action == "ascendancy" and id then
+		spec:SelectAscendClass(id)
+	elseif action == "reset" then
+		spec:ResetNodes()
+		spec:BuildAllDependsAndPaths()
+	end
+	spec:AddUndoState()
+	recalc()
+	return json.encode({ spec = specState(), summary = summary({ replaced = {}, skipped = {} }), xml = build:SaveDB("Affix Ledger") })
+end
+
+--- What allocating (or refunding) a passive would change. Allocating counts the whole path to it;
+--- refunding counts every passive that depends on it.
+function AL_preview(id)
+	local spec = build.spec
+	local node = spec.nodes[id]
+	if not node then return json.encode({ error = "unknown passive" }) end
+	local calcFunc, calcBase = build.calcsTab:GetMiscCalculator()
+	local path = (node.alloc and node.depends) or node.path or { node }
+	local set = {}
+	for _, n in pairs(path) do set[n] = true end
+	local out = node.alloc and calcFunc({ removeNodes = set }) or calcFunc({ addNodes = set })
+	return json.encode({ before = pick(calcBase), after = pick(out), labels = labels(), count = #path, refund = node.alloc or false })
 end

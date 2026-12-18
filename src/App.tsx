@@ -10,7 +10,8 @@ import { EquippedPanel } from "./EquippedPanel";
 import { EvaluationView } from "./EvaluationView";
 import { LootFilterPanel } from "./LootFilterPanel";
 import { PlannerPanel } from "./PlannerPanel";
-import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
+import { pobUsable, usePobBuild, usePobCompare, usePobStatus } from "./pob";
+import { TreePanel } from "./TreePanel";
 import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
 import { ShoppingList } from "./ShoppingList";
@@ -19,7 +20,7 @@ import { addToStash, useStore } from "./store";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
-const TABS = ["Evaluate", "Gear", "Build", "Planner", "Stash", "Loot filter"] as const;
+const TABS = ["Evaluate", "Gear", "Build", "Tree", "Planner", "Stash", "Loot filter"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -113,6 +114,7 @@ export default function App() {
           modified={pob.modified}
         />
       )}
+      {tab === "Tree" && <TreePanel key={profile.id} profile={profile} summary={pob.summary} ready={pobUsable(pobStatus)} />}
       {tab !== "Build" && <EngineStatus status={pobStatus} />}
       {tab === "Planner" && <PlannerPanel profile={profile} />}
       {tab === "Loot filter" && data && <LootFilterPanel profile={profile} data={data} />}
