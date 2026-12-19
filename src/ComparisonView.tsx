@@ -16,12 +16,12 @@ export function ComparisonView({ item, assessments }: { item: ParsedItem; assess
   }
   return (
     <section className="compare">
-      <h3>Compared with your equipped {slot.toLowerCase()}</h3>
+      <h3>Compared with your equipped {[...new Set(assessments.map((a) => (a.slot === "Off Hand" ? "off-hand weapon" : a.slot.toLowerCase())))].join(" and ")}</h3>
       {assessments.map((a) => {
         if (a.same) {
           return (
-            <p key={a.index} className="muted small">
-              This is your equipped {slot.toLowerCase()}.
+            <p key={`${a.slot}${a.index}`} className="muted small">
+              This is your equipped {a.slot.toLowerCase()}.
             </p>
           );
         }
@@ -29,7 +29,7 @@ export function ComparisonView({ item, assessments }: { item: ParsedItem; assess
         const weighted = c.diffs.filter((d) => d.weight !== 0);
         const other = c.diffs.filter((d) => d.weight === 0);
         return (
-          <div key={a.index} className="compare-block">
+          <div key={`${a.slot}${a.index}`} className="compare-block">
             <p className={`verdict ${a.warnings.length && c.verdict !== "worse" ? "risky" : c.verdict}`}>
               {c.verdict === "better"
                 ? a.warnings.length

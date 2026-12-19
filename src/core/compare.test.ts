@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareItems, DEFAULT_WEIGHTS, itemStats, slotFor, statKey } from "./compare";
+import { compareItems, DEFAULT_WEIGHTS, itemStats, pickSlot, slotFor, slotsFor, statKey } from "./compare";
 import { parseItem } from "./parseItem";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "__fixtures__", name), "utf8");
@@ -41,5 +41,23 @@ describe("compare", () => {
     expect(slotFor("Two Hand Maces")).toBe("Weapon");
     expect(slotFor("Foci")).toBe("Off Hand");
     expect(slotFor("Charms")).toBeUndefined();
+  });
+});
+
+describe("off hand weapons", () => {
+  it("lets one-handed weapons go in either hand, but not two-handers or shields", () => {
+    expect(slotsFor("Daggers")).toEqual(["Weapon", "Off Hand"]);
+    expect(slotsFor("One Hand Maces")).toEqual(["Weapon", "Off Hand"]);
+    expect(slotsFor("Two Hand Maces")).toEqual(["Weapon"]);
+    expect(slotsFor("Bows")).toEqual(["Weapon"]);
+    expect(slotsFor("Shields")).toEqual(["Off Hand"]);
+  });
+
+  it("fills an empty off hand when dual wielding, otherwise the main hand", () => {
+    expect(pickSlot({}, "d", "Daggers", undefined)).toBe("Weapon");
+    expect(pickSlot({ Weapon: ["a"] }, "d", "Daggers", "Daggers")).toBe("Off Hand");
+    expect(pickSlot({ Weapon: ["a"] }, "d", "Daggers", "Two Hand Maces")).toBe("Weapon");
+    expect(pickSlot({ Weapon: ["a"], "Off Hand": ["b"] }, "d", "Daggers", "Daggers")).toBe("Weapon");
+    expect(pickSlot({ Weapon: ["a"], "Off Hand": ["d"] }, "d", "Daggers", "Daggers")).toBe("Off Hand");
   });
 });

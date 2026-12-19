@@ -7,7 +7,7 @@
  */
 import { ICONS, type IconName } from "./core/icons";
 import type { Assessment } from "./core/assess";
-import { slotFor, type Comparison } from "./core/compare";
+import { slotsFor, type Comparison } from "./core/compare";
 import { parseItem } from "./core/parseItem";
 import type { ParsedItem } from "./core/types";
 import { clearSlot, type Equipped } from "./store";
@@ -125,7 +125,7 @@ function Slot({
 }
 
 function sameSlot(candidate: ParsedItem, def: SlotDef): boolean {
-  return slotFor(candidate.itemClass) === def.slot;
+  return slotsFor(candidate.itemClass).includes(def.slot);
 }
 
 function SlotIcon({ name }: { name: IconName }) {

@@ -3,7 +3,7 @@
  * slot, the cap-aware comparison and any survival warnings if you swapped it in.
  */
 import { campaignBonus, type CampaignProgress, type StageId } from "./campaign";
-import { slotFor, type Comparison, type Weights } from "./compare";
+import { slotFor, slotsFor, type Comparison, type Weights } from "./compare";
 import { parseItem } from "./parseItem";
 import { compareWithCaps, plan, swapWarnings, type PlannerSettings, type PlanReport } from "./planner";
 import type { ParsedItem } from "./types";
@@ -43,14 +43,17 @@ export function currentPlan(b: BuildState): PlanReport {
 }
 
 export function assess(candidate: ParsedItem, b: BuildState): Assessment[] {
-  const slot = slotFor(candidate.itemClass);
-  if (!slot) return [];
+  const slots = slotsFor(candidate.itemClass);
+  if (!slots.length) return [];
   const all = equippedItems(b);
   const bonus = campaignBonus(b.campaign, b.stage);
   const before = plan(all.map((e) => e.item), b.planner, bonus);
   return all
-    .filter((e) => e.slot === slot)
+    // A one-hander is compared with your main hand, and with your off hand when that holds a
+    // weapon too (a shield or focus isn't a fair comparison).
+    .filter((e) => slots.includes(e.slot) && (e.slot !== "Off Hand" || slots.length === 1 || slotFor(e.item.itemClass) === "Weapon"))
     .map((e) => {
+      const slot = e.slot;
       const swapped = all.map((x) => (x === e ? candidate : x.item));
       const after = plan(swapped, b.planner, bonus);
       return {

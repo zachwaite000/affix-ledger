@@ -126,6 +126,38 @@ export function slotFor(itemClass: string | undefined): string | undefined {
   return "Weapon";
 }
 
+/** One-handed weapon classes: these can also be held in the off hand (dual wielding). */
+const ONE_HANDED = /^(claws|daggers|wands|sceptres|spears|flails|one hand (swords|axes|maces))$/;
+
+export const isOneHanded = (itemClass: string | undefined) => !!itemClass && ONE_HANDED.test(itemClass.toLowerCase());
+
+/** Every slot an item can go in: a one-handed weapon fits the main hand or the off hand. */
+export function slotsFor(itemClass: string | undefined): string[] {
+  const slot = slotFor(itemClass);
+  if (!slot) return [];
+  return slot === "Weapon" && isOneHanded(itemClass) ? ["Weapon", "Off Hand"] : [slot];
+}
+
+/**
+ * Where a captured item goes when you don't say. A one-handed weapon fills an empty main hand
+ * first, then an empty off hand when the main hand holds a one-hander too (dual wielding);
+ * otherwise it replaces the main hand. An item you already have saved stays where it is.
+ */
+export function pickSlot(
+  equipped: Record<string, string[] | undefined>,
+  text: string,
+  itemClass: string | undefined,
+  mainHandClass: string | undefined,
+): string | undefined {
+  const slots = slotsFor(itemClass);
+  if (slots.length <= 1) return slots[0];
+  const already = slots.find((s) => equipped[s]?.includes(text));
+  if (already) return already;
+  if (!equipped.Weapon?.length) return "Weapon";
+  if (!equipped["Off Hand"]?.length && isOneHanded(mainHandClass)) return "Off Hand";
+  return "Weapon";
+}
+
 /**
  * Hardcore leaning: survival first. Resistances are worth more (the planner already ignores
  * any resistance above the cap), chaos resistance as much as elemental, and stun threshold counts.

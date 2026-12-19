@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import type { CampaignProgress, StageId } from "./core/campaign";
-import { HARDCORE_WEIGHTS, slotFor, type Weights } from "./core/compare";
+import { HARDCORE_WEIGHTS, pickSlot, slotsFor, type Weights } from "./core/compare";
 import { parseItem } from "./core/parseItem";
 import { DEFAULT_PLANNER, type PlannerSettings } from "./core/planner";
 
@@ -108,10 +108,22 @@ export function updateProfile(change: (p: Profile) => void) {
  * Saves an item as equipped. Rings keep the two most recent captures, so capturing your
  * left ring then your right ring fills both. Returns the slot, or undefined if it isn't gear.
  */
-export function equipItem(text: string): string | undefined {
-  const slot = slotFor(parseItem(text).itemClass);
-  if (!slot) return undefined;
+export function equipItem(text: string, where?: string): string | undefined {
+  const itemClass = parseItem(text).itemClass;
+  const slots = slotsFor(itemClass);
+  if (!slots.length) return undefined;
+  let slot = where && slots.includes(where) ? where : undefined;
   updateProfile((p) => {
+    if (!slot) {
+      const main = p.equipped.Weapon?.[0];
+      slot = pickSlot(p.equipped, text, itemClass, main ? parseItem(main).itemClass : undefined)!;
+    }
+    // Moving a one-hander between hands: take it out of the other one.
+    for (const other of slots) {
+      if (other === slot || !p.equipped[other]) continue;
+      p.equipped[other] = p.equipped[other].filter((t) => t !== text);
+      if (!p.equipped[other].length) delete p.equipped[other];
+    }
     const keep = slot === "Ring" ? 2 : 1;
     const others = (p.equipped[slot] ?? []).filter((t) => t !== text);
     p.equipped[slot] = [text, ...others].slice(0, keep);

@@ -5,7 +5,7 @@
  */
 import { equippedItems, type BuildState } from "./assess";
 import { campaignBonus } from "./campaign";
-import { slotFor } from "./compare";
+import { slotsFor } from "./compare";
 import { AREAS, NEEDS, type AreaId } from "./danger";
 import { parseItem } from "./parseItem";
 import { capped, plan, type PlanReport, type Resistance } from "./planner";
@@ -65,9 +65,10 @@ export function bestFix(
   let best: { fix: Fix; gain: number } | undefined;
   for (const text of stash) {
     const candidate = parseItem(text);
-    const slot = slotFor(candidate.itemClass);
-    if (!slot) continue;
-    const places = equipped.filter((e) => e.slot === slot);
+    const slots = slotsFor(candidate.itemClass);
+    if (!slots.length) continue;
+    const places = equipped.filter((e) => slots.includes(e.slot));
+    const slot = slots[0];
     // An empty slot counts too: the item can simply be added.
     const options = places.length ? places.map((p) => items.map((it) => (it === p.item ? candidate : it))) : [[...items, candidate]];
     for (const swapped of options) {

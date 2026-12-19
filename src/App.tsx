@@ -25,7 +25,8 @@ import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
 import { ShoppingList } from "./ShoppingList";
 import { StashPanel } from "./StashPanel";
-import { addToStash, useStore } from "./store";
+import { addToStash, equipItem, useStore } from "./store";
+import { slotsFor } from "./core/compare";
 import { useGameData } from "./useGameData";
 import "./App.css";
 
@@ -97,7 +98,16 @@ export default function App() {
           {result.error && <p className="warn">{result.error}</p>}
           {result.ev && (
             <p>
-              <button onClick={() => addToStash(text)}>Add to stash sweep</button>
+              <button onClick={() => addToStash(text)}>Add to stash sweep</button>{" "}
+              {slotsFor(result.ev.item.itemClass).map((s) => (
+                <button key={s} onClick={() => equipItem(text, s)}>
+                  {s === "Off Hand" && result.ev?.item.itemClass && slotsFor(result.ev.item.itemClass).length > 1
+                    ? "Equip in off hand"
+                    : s === "Weapon" && slotsFor(result.ev?.item.itemClass).length > 1
+                      ? "Equip in main hand"
+                      : "Save as equipped"}
+                </button>
+              ))}
             </p>
           )}
           {result.ev && <LevellingNotes item={result.ev.item} profile={profile} summary={pob.summary} />}

@@ -15,6 +15,7 @@ import { PaperDoll } from "./PaperDoll";
 import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
 import { PobImpact } from "./PobImpact";
 import { quickVerdict } from "./core/explain";
+import { slotsFor } from "./core/compare";
 import { pobVerdict } from "./core/pobDiff";
 import { DangerBanner } from "./DangerBanner";
 import { LevellingNotes } from "./LevellingNotes";
@@ -131,7 +132,15 @@ export default function Overlay() {
             ? "That isn't equipment, so nothing was saved."
             : savedSlot.startsWith("stash:")
               ? `Added to the stash sweep (${savedSlot.slice(6)} items). See the Stash tab.`
-              : `Saved as ${profile.name}'s equipped ${savedSlot.toLowerCase()}.`}
+              : `Saved as ${profile.name}'s equipped ${savedSlot === "Off Hand" ? "off-hand weapon" : savedSlot.toLowerCase()}.`}
+          {text && (savedSlot === "Weapon" || savedSlot === "Off Hand") && slotsFor(parseItem(text).itemClass).length > 1 && (
+            <>
+              {" "}
+              <button className="link" onClick={() => setSavedSlot(equipItem(text, savedSlot === "Weapon" ? "Off Hand" : "Weapon") ?? "none")}>
+                {savedSlot === "Weapon" ? "Put it in the off hand instead" : "Put it in the main hand instead"}
+              </button>
+            </>
+          )}
         </p>
       )}
       {result.ev && (
