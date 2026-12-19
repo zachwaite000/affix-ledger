@@ -11,10 +11,12 @@ export interface Prefs {
   textSize: number;
   /** Vendor/loot mode: the popup shows only a quick verdict. */
   quickMode: boolean;
+  /** Offer to import a build code or link found on the clipboard. */
+  watchClipboard: boolean;
 }
 
 const KEY = "affix-ledger.prefs";
-const DEFAULTS: Prefs = { setupDone: false, theme: "ember", textSize: 100, quickMode: false };
+const DEFAULTS: Prefs = { setupDone: false, theme: "ember", textSize: 100, quickMode: false, watchClipboard: true };
 
 export function loadPrefs(): Prefs {
   try {

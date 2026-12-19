@@ -204,6 +204,10 @@ export function SettingsPanel({
           <input type="checkbox" checked={prefs.quickMode} onChange={(e) => savePrefs({ quickMode: e.target.checked })} />{" "}
           Vendor/loot mode
         </label>
+        <label>
+          <input type="checkbox" checked={prefs.watchClipboard} onChange={(e) => savePrefs({ watchClipboard: e.target.checked })} />{" "}
+          Offer to import builds I copy
+        </label>
       </div>
 
       <h2>Backup</h2>

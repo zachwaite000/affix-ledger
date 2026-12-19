@@ -208,6 +208,16 @@ fn decode_build(input: &str) -> Result<String, String> {
         return Ok(input.to_string());
     }
     let code = if let Some(id) = input
+        .strip_prefix("https://pastebin.com/")
+        .or_else(|| input.strip_prefix("http://pastebin.com/"))
+        .or_else(|| input.strip_prefix("pastebin.com/"))
+    {
+        let id = id.trim_end_matches('/').trim_start_matches("raw/");
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err("That pastebin link doesn't look right.".into());
+        }
+        fetch_text(&format!("https://pastebin.com/raw/{id}"), "pastebin")?
+    } else if let Some(id) = input
         .strip_prefix("https://pobb.in/")
         .or_else(|| input.strip_prefix("http://pobb.in/"))
         .or_else(|| input.strip_prefix("pobb.in/"))
@@ -216,16 +226,7 @@ fn decode_build(input: &str) -> Result<String, String> {
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
             return Err("That pobb.in link doesn't look right.".into());
         }
-        let mut body = String::new();
-        ureq::get(&format!("https://pobb.in/{id}/raw"))
-            .call()
-            .map_err(|e| format!("Could not fetch the pobb.in build: {e}"))?
-            .body_mut()
-            .as_reader()
-            .take(10 * 1024 * 1024)
-            .read_to_string(&mut body)
-            .map_err(|e| e.to_string())?;
-        body
+        fetch_text(&format!("https://pobb.in/{id}/raw"), "pobb.in")?
     } else {
         input.to_string()
     };
@@ -251,6 +252,112 @@ fn decode_build(input: &str) -> Result<String, String> {
         return Err("That Path of Building code didn't contain a build.".into());
     }
     Ok(xml)
+}
+
+/// Downloads a shared build's text (at most 10 MB).
+fn fetch_text(url: &str, site: &str) -> Result<String, String> {
+    let mut body = String::new();
+    ureq::get(url)
+        .call()
+        .map_err(|e| format!("Could not fetch the {site} build: {e}"))?
+        .body_mut()
+        .as_reader()
+        .take(10 * 1024 * 1024)
+        .read_to_string(&mut body)
+        .map_err(|e| e.to_string())?;
+    Ok(body)
+}
+
+/// What a shared build is, read from its XML without starting the engine: for the build library.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildInfo {
+    /// The build as a PoB code, so a link only has to be fetched once.
+    pub code: String,
+    pub class_name: String,
+    pub ascendancy: Option<String>,
+    pub level: u32,
+    pub main_skill: Option<String>,
+}
+
+fn build_info(xml: &str) -> Result<BuildInfo, String> {
+    let doc = roxmltree::Document::parse(xml).map_err(|_| "The build's contents couldn't be read.".to_string())?;
+    let build = doc
+        .descendants()
+        .find(|n| n.has_tag_name("Build"))
+        .ok_or("That doesn't contain a Path of Building build.")?;
+    let ascendancy = build.attribute("ascendClassName").filter(|a| !a.is_empty() && *a != "None").map(String::from);
+    let main_group: usize = build.attribute("mainSocketGroup").and_then(|v| v.parse().ok()).unwrap_or(1);
+    // The skill groups of the active skill set (or of the build, in older files).
+    let skills = doc.descendants().find(|n| n.has_tag_name("Skills"));
+    let set = skills.and_then(|s| {
+        let active = s.attribute("activeSkillSet");
+        s.children()
+            .filter(|n| n.has_tag_name("SkillSet"))
+            .find(|n| active.is_none() || n.attribute("id") == active)
+    });
+    let parent = set.or(skills);
+    let main_skill = parent.and_then(|p| {
+        let groups: Vec<_> = p.children().filter(|n| n.has_tag_name("Skill")).collect();
+        let group = groups.get(main_group.saturating_sub(1)).or(groups.first())?;
+        group
+            .children()
+            .filter(|g| g.has_tag_name("Gem"))
+            .find_map(|g| g.attribute("nameSpec").filter(|n| !n.is_empty()).map(String::from))
+    });
+    Ok(BuildInfo {
+        code: encode_build(xml)?,
+        class_name: build.attribute("className").unwrap_or("Unknown").to_string(),
+        ascendancy,
+        level: build.attribute("level").and_then(|v| v.parse().ok()).unwrap_or(1),
+        main_skill,
+    })
+}
+
+/// Reads a pasted code or a pobb.in / pastebin link for the build library. Links are
+/// fetched here, so the browser window never talks to those sites itself.
+#[tauri::command]
+pub async fn pob_build_info(input: String) -> Result<BuildInfo, String> {
+    blocking(move || {
+        let xml = decode_build(&input)?;
+        if xml.is_empty() {
+            return Err("Nothing to import.".into());
+        }
+        build_info(&xml)
+    })
+    .await
+}
+
+/// True when copied text is a shared build: a pobb.in or pastebin link, or a PoB code that
+/// really unpacks to build XML. Anything else on the clipboard is ignored and never leaves Rust.
+pub fn looks_like_build(text: &str) -> bool {
+    let t = text.trim();
+    if t.len() > 2_000_000 || t.contains(char::is_whitespace) {
+        return false;
+    }
+    let link = |site: &str| {
+        let rest = t.trim_start_matches("https://").trim_start_matches("http://");
+        rest.strip_prefix(site)
+            .map(|id| {
+                let id = id.trim_matches('/').trim_start_matches("raw/").trim_end_matches("/raw");
+                !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            })
+            .unwrap_or(false)
+    };
+    if link("pobb.in/") || link("pastebin.com/") {
+        return true;
+    }
+    t.len() >= 200
+        && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '=')
+        && decode_build(t).map(|x| x.contains("<Build")).unwrap_or(false)
+}
+
+/// A shared build on the clipboard, if there is one (for the "Import this build?" offer).
+#[tauri::command]
+pub async fn clipboard_build(app: AppHandle) -> Option<String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    let text = app.clipboard().read_text().ok()?;
+    blocking(move || Ok(looks_like_build(&text).then(|| text.trim().to_string()))).await.ok().flatten()
 }
 
 /// Identifies a build + gear combination, so loading the same one twice can be skipped.
@@ -470,6 +577,34 @@ mod tests {
         let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
         z.write_all(xml.as_bytes()).unwrap();
         base64::engine::general_purpose::URL_SAFE.encode(z.finish().unwrap())
+    }
+
+    #[test]
+    fn reads_build_info() {
+        let xml = include_str!("test-build.xml");
+        let info = build_info(xml).unwrap();
+        assert_eq!(info.class_name, "Witch");
+        assert_eq!(info.level, 80);
+        assert_eq!(info.ascendancy, None);
+        assert_eq!(decode_build(&info.code).unwrap(), xml);
+        let with_skill = r#"<PathOfBuilding2><Build className="Ranger" ascendClassName="Deadeye" level="12" mainSocketGroup="2"/>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill><Gem nameSpec="Escape Shot"/></Skill><Skill><Gem nameSpec="Lightning Arrow"/><Gem nameSpec="Martial Tempo"/></Skill></SkillSet></Skills></PathOfBuilding2>"#;
+        let info = build_info(with_skill).unwrap();
+        assert_eq!(info.ascendancy.as_deref(), Some("Deadeye"));
+        assert_eq!(info.main_skill.as_deref(), Some("Lightning Arrow"));
+        assert!(build_info("<PathOfBuilding2/>").is_err());
+    }
+
+    #[test]
+    fn spots_builds_on_the_clipboard() {
+        let code = encode_build(include_str!("test-build.xml")).unwrap();
+        assert!(looks_like_build(&code));
+        assert!(looks_like_build("https://pobb.in/AbC-12_x"));
+        assert!(looks_like_build("pastebin.com/raw/Xy12Ab"));
+        assert!(!looks_like_build("Item Class: Rings\nRarity: Rare"));
+        assert!(!looks_like_build("https://pobb.in/"));
+        assert!(!looks_like_build(&"a".repeat(300)));
+        assert!(!looks_like_build("https://example.com/AbC"));
     }
 
     #[test]

@@ -239,3 +239,15 @@ html[data-theme="contrast"] .tabs, html[data-theme="contrast"] .compare, html[da
 .update-banner .update-buttons { display: inline-flex; gap: 6px; margin-left: 10px; }
 .good { color: #8fca6a; }
 .bad { color: #e8785a; }
+
+/* Build library */
+.library { margin-bottom: 1.2rem; }
+.site-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.import-row input { flex: 1; min-width: 20rem; }
+.library-list { list-style: none; padding: 0; margin: 8px 0; }
+.library-item { border: 1px solid #3a352b; border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; }
+.library-item.in-use { border-color: #d9b36c; }
+.library-item p { margin: 2px 0 4px; }
+.library-notes { white-space: pre-wrap; }
+.library-edit { display: flex; flex-direction: column; gap: 4px; }
+.library-edit textarea { min-height: 4rem; }

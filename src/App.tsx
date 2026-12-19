@@ -20,6 +20,7 @@ import { ReportCard } from "./ReportCard";
 import { SettingsPanel, useSettings } from "./SettingsPanel";
 import { SetupWizard } from "./SetupWizard";
 import { UpdateBanner, UpdateSettings, useUpdates } from "./Updates";
+import { BuildLibrary, ClipboardOffer } from "./BuildLibrary";
 import { savePrefs, usePrefs } from "./prefs";
 import { PobImpact } from "./PobImpact";
 import { ProfileBar } from "./ProfileBar";
@@ -76,6 +77,7 @@ export default function App() {
       </header>
       {error && <p className="warn">{error}</p>}
       <UpdateBanner u={updates} />
+      <ClipboardOffer onImported={() => setTab("Build")} />
       <DangerBanner profile={profile} summary={pob.summary} />
 
       <nav className="tabs">
@@ -139,6 +141,7 @@ export default function App() {
           modified={pob.modified}
         />
       )}
+      {tab === "Build" && <BuildLibrary profile={profile} />}
       {tab === "Tree" && <TreePanel key={profile.id} profile={profile} summary={pob.summary} ready={pobUsable(pobStatus)} />}
       {tab === "Defences" && <ReportCard profile={profile} summary={pob.summary} />}
       {tab === "Craft" && data && <CraftPanel profile={profile} data={data} />}

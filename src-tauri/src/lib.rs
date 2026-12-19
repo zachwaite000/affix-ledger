@@ -82,6 +82,8 @@ pub fn run() {
             pob::pob_spec,
             pob::pob_tree_action,
             pob::pob_preview,
+            pob::pob_build_info,
+            pob::clipboard_build,
             settings::get_settings,
             settings::save_settings
         ])

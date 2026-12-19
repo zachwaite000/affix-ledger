@@ -384,6 +384,34 @@ The private key and its password are stored only as the repository secrets
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. If they are lost, already
 installed copies cannot accept updates any more and must be reinstalled by hand once.
 
+## Finding and keeping builds (Build tab)
+
+**Find and keep builds** has buttons that open poe.ninja's PoE 2 builds, Maxroll and Mobalytics
+guides, and pobb.in in your web browser. Searching those sites from inside the app isn't
+possible: poe.ninja's build and character data is an internal API that it closes to other
+programs, and the guide sites offer none.
+
+Importing is the quick part. Copy a Path of Building code, or a pobb.in or pastebin link, and
+switch back to the app: a banner offers **Import to library**. (Rust checks the clipboard only
+when the window gets focus, and only ever hands build codes and those links to the window;
+anything else you copy is ignored. Settings can turn this off.) You can also paste into the
+import box.
+
+The **library** keeps each build as a PoB code with a name and your notes. **Use for** puts it
+on the current profile (replacing a linked PoB file, after asking); **New profile with it**
+starts a fresh profile; **Copy code** gives you the code for Path of Building itself. The
+library is part of the Settings backup.
+
+Class, ascendancy, level and main skill are read from the build's XML in Rust
+(`pob_build_info` in `src-tauri/src/pob/mod.rs`) without starting the engine.
+
+## Dual wielding
+
+One-handed weapons (claws, daggers, wands, sceptres, spears, flails and one-hand swords, axes
+and maces) fit the off hand too (`slotsFor` and `pickSlot` in `src/core/compare.ts`). A
+captured one-hander fills an empty main hand first, then an empty off hand when the main hand
+holds a one-hander too; the popup and the Evaluate tab let you choose the hand yourself.
+
 ## Tests
 
 ```powershell
