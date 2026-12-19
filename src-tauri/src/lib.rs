@@ -8,6 +8,7 @@
 //! clipboard is read in the half second after you press the hotkey, and, when the main window
 //! gets focus, checked for a shared build code or link (nothing else is passed on).
 
+mod focus;
 mod memory;
 mod pob;
 mod settings;
@@ -63,6 +64,7 @@ pub fn run() {
                         settings::Hotkey::Stash => Action::Stash,
                         settings::Hotkey::Quick => {
                             // Vendor/loot mode: no item to copy, just tell the windows.
+                            focus::remember_game();
                             let _ = app.emit("toggle-quick-mode", ());
                             return;
                         }
@@ -86,6 +88,7 @@ pub fn run() {
             pob::pob_preview,
             pob::pob_build_info,
             pob::clipboard_build,
+            focus::hide_popup,
             settings::get_settings,
             settings::save_settings
         ])
@@ -110,6 +113,7 @@ pub fn run() {
 
 /// The whole hotkey action: copy the hovered item, read it, put the clipboard back, show the popup.
 fn capture_and_show(app: &AppHandle, action: Action) {
+    focus::remember_game();
     let clipboard = app.clipboard();
 
     // 1. Remember what was on the clipboard, then clear it, so we can tell when the game has

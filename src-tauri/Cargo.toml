@@ -1,6 +1,6 @@
 [package]
 name = "affix-ledger"
-version = "0.1.4"
+version = "0.1.5"
 description = "Path of Exile 2 item evaluator"
 authors = []
 edition = "2024"
@@ -49,4 +49,4 @@ strip = true
 # Windows only: to ask WebView2 to keep memory low while a window is in the background.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
