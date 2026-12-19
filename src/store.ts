@@ -108,7 +108,7 @@ export function updateProfile(change: (p: Profile) => void) {
  * Saves an item as equipped. Rings keep the two most recent captures, so capturing your
  * left ring then your right ring fills both. Returns the slot, or undefined if it isn't gear.
  */
-export function equipItem(text: string, where?: string): string | undefined {
+export function equipItem(text: string, where?: string, ringIndex?: number): string | undefined {
   const itemClass = parseItem(text).itemClass;
   const slots = slotsFor(itemClass);
   if (!slots.length) return undefined;
@@ -123,6 +123,13 @@ export function equipItem(text: string, where?: string): string | undefined {
       if (other === slot || !p.equipped[other]) continue;
       p.equipped[other] = p.equipped[other].filter((t) => t !== text);
       if (!p.equipped[other].length) delete p.equipped[other];
+    }
+    if (slot === "Ring" && ringIndex !== undefined) {
+      // Replace a particular ring (the other stays where it is).
+      const rings = (p.equipped.Ring ?? []).filter((t) => t !== text);
+      rings.splice(Math.min(ringIndex, rings.length), ringIndex < rings.length ? 1 : 0, text);
+      p.equipped.Ring = rings.slice(0, 2);
+      return;
     }
     const keep = slot === "Ring" ? 2 : 1;
     const others = (p.equipped[slot] ?? []).filter((t) => t !== text);

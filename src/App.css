@@ -251,3 +251,6 @@ html[data-theme="contrast"] .tabs, html[data-theme="contrast"] .compare, html[da
 .library-notes { white-space: pre-wrap; }
 .library-edit { display: flex; flex-direction: column; gap: 4px; }
 .library-edit textarea { min-height: 4rem; }
+
+/* Equip / stash buttons in the popup */
+.item-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

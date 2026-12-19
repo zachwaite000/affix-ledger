@@ -15,6 +15,7 @@ import { PaperDoll } from "./PaperDoll";
 import { usePobBuild, usePobCompare, usePobStatus } from "./pob";
 import { PobImpact } from "./PobImpact";
 import { quickVerdict } from "./core/explain";
+import { ItemActions } from "./ItemActions";
 import { slotsFor } from "./core/compare";
 import { pobVerdict } from "./core/pobDiff";
 import { DangerBanner } from "./DangerBanner";
@@ -94,11 +95,14 @@ export default function Overlay() {
   const quick = prefs.quickMode && result.ev && !savedSlot && !notice;
   const verdict = quick ? quickVerdict(assessments, pob.summary ? pobResult : undefined, pobVerdict) : undefined;
   const waitingForPob = quick && pob.summary && !pobResult;
+  // Pointing at the popup keeps it open, so there's time to press Equip or Save to stash.
+  const [held, setHeld] = useState(false);
+  useEffect(() => setHeld(false), [text]);
   useEffect(() => {
-    if (!verdict || waitingForPob || verdict.upgrade) return;
+    if (!verdict || waitingForPob || verdict.upgrade || held) return;
     const timer = setTimeout(() => void getCurrentWindow().hide(), 1200);
     return () => clearTimeout(timer);
-  }, [verdict?.text, verdict?.upgrade, waitingForPob, text]);
+  }, [verdict?.text, verdict?.upgrade, waitingForPob, text, held]);
 
   if (notice) {
     return (
@@ -110,13 +114,14 @@ export default function Overlay() {
 
   if (quick && verdict && result.ev) {
     return (
-      <main className="overlay" data-tauri-drag-region>
+      <main className="overlay" data-tauri-drag-region onMouseEnter={() => setHeld(true)}>
         <p className={`quick-verdict ${waitingForPob ? "" : verdict.upgrade ? "yes" : "no"}`}>
           {waitingForPob ? "Checking…" : verdict.text}
         </p>
         <p className="muted">{result.ev.item.name ?? result.ev.item.baseLine}</p>
+        {text && <ItemActions text={text} item={result.ev.item} profile={profile} onSaved={setSavedSlot} />}
         {verdict.upgrade && !waitingForPob && <ComparisonView item={result.ev.item} assessments={assessments} />}
-        <p className="muted small hint">Vendor/loot mode. Esc to close.</p>
+        <p className="muted small hint">Vendor/loot mode. Point at this box to keep it open. Esc to close.</p>
       </main>
     );
   }
@@ -151,6 +156,7 @@ export default function Overlay() {
           compact
         />
       )}
+      {result.ev && !savedSlot && text && <ItemActions text={text} item={result.ev.item} profile={profile} onSaved={setSavedSlot} />}
       {result.ev && !savedSlot && <LevellingNotes item={result.ev.item} profile={profile} summary={pob.summary} />}
       {result.ev && !savedSlot && pob.summary && <PobImpact result={pobResult} compact />}
       {result.ev && !savedSlot && <ComparisonView item={result.ev.item} assessments={assessments} />}
