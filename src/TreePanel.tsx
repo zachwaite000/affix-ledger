@@ -234,18 +234,22 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
       // Passives you can't reach yet are dimmed, as in the game.
       ctx.globalAlpha = isAlloc || canTake ? 1 : outlined ? 0.45 : 0.35;
       ctx.fill();
-      if (canTake) {
-        // A ring round each passive you can take next.
+      // A ring round each passive you can take next. Drawn last, on a path of its own, so the
+      // passive's outline (which strokes the shape path above) can't paint over it.
+      const ring = () => {
+        if (!canTake) return;
         ctx.save();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r + 3.5 * px, 0, Math.PI * 2);
-        ctx.lineWidth = 2 * px;
+        ctx.arc(n.x, n.y, r + Math.max(3.5 * px, 6), 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(2 * px, 4);
         ctx.strokeStyle = COLOURS.available;
         ctx.stroke();
         ctx.restore();
-      }
+      };
       if (!outlined && !hoverPath.has(n.id) && !found.has(n.id)) {
         ctx.globalAlpha = 1;
+        ring();
         continue;
       }
       // The icon, once the passive is big enough on screen to read it.
@@ -279,6 +283,7 @@ export function TreePanel({ profile, summary, ready }: { profile: Profile; summa
               : COLOURS.nodeStroke;
       ctx.stroke();
       ctx.globalAlpha = 1;
+      ring();
       if (found.has(n.id)) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, r + 6 * px, 0, Math.PI * 2);

@@ -260,6 +260,18 @@ local function round(n) return math.floor(n * 10 + 0.5) / 10 end
 function AL_tree()
 	local tree = build.spec.tree
 	local nodes, edges, seen = {}, {}, {}
+	-- Which passives are joined, for "can I take this?". PoB's own list (linkedId), which,
+	-- unlike the drawn lines, includes the links out of each class start.
+	local links, linkSeen = {}, {}
+	for id, node in pairs(tree.nodes) do
+		for _, other in ipairs(node.linkedId or {}) do
+			local key = math.min(id, other) .. ":" .. math.max(id, other)
+			if not linkSeen[key] and tree.nodes[other] then
+				linkSeen[key] = true
+				links[#links + 1] = { id, other }
+			end
+		end
+	end
 	for id, node in pairs(tree.nodes) do
 		if node.x and node.type ~= "OnlyImage" and node.group then
 			local n = {
@@ -316,7 +328,7 @@ function AL_tree()
 		classes[#classes + 1] = { id = classId, name = class.name, ascendancies = ascs, start = class.startNodeId }
 	end
 	table.sort(classes, function(a, b) return a.id < b.id end)
-	return json.encode({ nodes = nodes, edges = edges, classes = classes })
+	return json.encode({ nodes = nodes, edges = edges, links = links, classes = classes })
 end
 
 --- What you have allocated now.

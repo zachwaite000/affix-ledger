@@ -85,4 +85,10 @@ describe("availableNodes", () => {
     const got = availableNodes(new Set([1, 2]), adj, (id) => id !== 5);
     expect([...got]).toEqual([3]);
   });
+
+  it("can start from a class start even though its links aren't drawn", () => {
+    const adj = adjacency({ nodes: [], edges: [[2, 3]], links: [[1, 2], [2, 3], [3, 2]], classes: [] } as never);
+    expect([...availableNodes(new Set([1]), adj, () => true)]).toEqual([2]);
+    expect(adj.get(2)).toEqual([1, 3]);
+  });
 });

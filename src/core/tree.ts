@@ -34,6 +34,9 @@ export interface TreeClass {
 export interface TreeData {
   nodes: TreeNode[];
   edges: TreeEdge[];
+  /** Every pair of joined passives, from PoB, including the links out of class starts that
+   *  aren't drawn. Older engine versions didn't send it; then the drawn lines are used. */
+  links?: Array<[number, number]>;
   classes: TreeClass[];
 }
 
@@ -114,7 +117,12 @@ export function adjacency(data: TreeData): Map<number, number[]> {
     if (list) list.push(b);
     else adj.set(a, [b]);
   };
-  for (const [a, b] of data.edges) {
+  const pairs = data.links?.length ? data.links : data.edges;
+  const seen = new Set<string>();
+  for (const [a, b] of pairs) {
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     add(a, b);
     add(b, a);
   }
