@@ -114,8 +114,26 @@ impl Pob {
             .stack_size(64 * 1024 * 1024)
             .spawn(move || {
                 let mut engine = Engine { dir: engine_dir, lua: None, loaded: None, gear: Vec::new(), tree: None };
-                for job in rx {
-                    job(&mut engine);
+                // Each build load leaves tens of MB of garbage behind. Lua would clear it in its
+                // own time, but the process keeps the high-water mark, so tidy up as soon as
+                // the engine has been idle for a few seconds (a full sweep takes ~0.2 s).
+                let mut untidy = false;
+                loop {
+                    match rx.recv_timeout(std::time::Duration::from_secs(3)) {
+                        Ok(job) => {
+                            job(&mut engine);
+                            untidy = true;
+                        }
+                        Err(mpsc::RecvTimeoutError::Timeout) => {
+                            if untidy {
+                                if let Some(lua) = &engine.lua {
+                                    let _ = lua.gc_collect();
+                                }
+                                untidy = false;
+                            }
+                        }
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
                 }
             })
             .map_err(|e| e.to_string())?;

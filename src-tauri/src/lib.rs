@@ -5,8 +5,10 @@
 //! read the clipboard, and show a small always-on-top popup near the mouse.
 //!
 //! One key press = one action, as GGG's tool policy asks: nothing here runs on a timer, and the
-//! clipboard is only read in the half second after you press the hotkey.
+//! clipboard is read in the half second after you press the hotkey, and, when the main window
+//! gets focus, checked for a shared build code or link (nothing else is passed on).
 
+mod memory;
 mod pob;
 mod settings;
 
@@ -99,6 +101,7 @@ pub fn run() {
                 eprintln!("{e}");
             }
             settings::apply_popup_size(app.handle(), &current);
+            memory::watch(app);
             Ok(())
         })
         .run(tauri::generate_context!())
